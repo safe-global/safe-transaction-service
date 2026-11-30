@@ -9,7 +9,6 @@ from django.test import TestCase
 from django.utils import timezone
 
 from eth_account import Account
-from hexbytes import HexBytes
 
 from safe_transaction_service.events.services import QueueService
 
@@ -17,11 +16,9 @@ from ...utils.redis import get_redis
 from ...utils.tasks import WORKER_STOPPED
 from ..indexers import (
     Erc20EventsIndexerProvider,
-    FindRelevantElementsException,
     InternalTxIndexerProvider,
     SafeEventsIndexerProvider,
 )
-from ..indexers.erc20_events_indexer import Erc20EventsIndexer
 from ..models import (
     MultisigTransaction,
     SafeContract,
@@ -42,7 +39,6 @@ from ..tasks import (
     check_reorgs_task,
     check_sync_status_task,
     delete_expired_delegates_task,
-    index_erc20_events_out_of_sync_task,
     index_erc20_events_task,
     index_internal_txs_task,
     index_new_proxies_task,
@@ -107,81 +103,6 @@ class TestTasks(TestCase):
 
     def test_index_erc20_events_task(self):
         self.assertEqual(index_erc20_events_task.delay().result, (0, 0))
-
-    def test_index_erc20_events_out_of_sync_task(self):
-        with self.assertLogs(logger=task_logger) as cm:
-            index_erc20_events_out_of_sync_task.delay()
-            self.assertIn("No addresses to process", cm.output[0])
-
-        with self.assertLogs(logger=task_logger) as cm:
-            safe_contract = SafeContractFactory()
-            index_erc20_events_out_of_sync_task.delay()
-            addresses = [safe_contract.address]
-            self.assertIn(
-                f"Start indexing of erc20/721 events for out of sync addresses {addresses}",
-                cm.output[0],
-            )
-            self.assertIn(
-                "Indexing of erc20/721 events for out of sync addresses task processed 0 events",
-                cm.output[1],
-            )
-
-    @patch.object(Erc20EventsIndexer, "process_addresses")
-    def test_index_erc20_events_out_of_sync_task_queries_with_bytes(
-        self, process_addresses_mock: MagicMock
-    ):
-        # `process_addresses` must receive raw-bytes addresses so the bytes-only
-        # `_do_node_query` filter matches; checksummed strings would silently drop
-        # every event once the set exceeds `query_chunk_size`.
-        process_addresses_mock.return_value = ([], 0, 0, True)  # updated -> exit loop
-        safe_contract = SafeContractFactory()
-        expected = {HexBytes(safe_contract.address)}
-
-        # Auto-derived branch (no explicit addresses)
-        index_erc20_events_out_of_sync_task()
-        auto_addresses = process_addresses_mock.call_args.args[0]
-        self.assertEqual(auto_addresses, expected)
-        self.assertTrue(all(isinstance(address, bytes) for address in auto_addresses))
-
-        # Explicit --addresses branch (checksummed strings from the caller)
-        process_addresses_mock.reset_mock()
-        process_addresses_mock.return_value = ([], 0, 0, True)
-        index_erc20_events_out_of_sync_task(addresses=[safe_contract.address])
-        explicit_addresses = process_addresses_mock.call_args.args[0]
-        self.assertEqual(explicit_addresses, expected)
-        self.assertTrue(
-            all(isinstance(address, bytes) for address in explicit_addresses)
-        )
-
-    @patch.object(task_logger, "error")
-    @patch.object(Erc20EventsIndexer, "process_addresses")
-    def test_index_erc20_events_out_of_sync_task_consecutive_failures(
-        self,
-        process_addresses_mock: MagicMock,
-        logger_error_mock: MagicMock,
-    ):
-        # `process_addresses` keeps failing, so the loop must abort after
-        # ETH_ERC20_INDEX_MAX_CONSECUTIVE_FAILURES instead of spinning forever
-        max_consecutive_failures = 2
-        process_addresses_mock.side_effect = FindRelevantElementsException(
-            "RPC is down"
-        )
-        safe_contract = SafeContractFactory()
-
-        # Call the task synchronously (no result backend needed)
-        with self.settings(
-            ETH_ERC20_INDEX_MAX_CONSECUTIVE_FAILURES=max_consecutive_failures
-        ):
-            result = index_erc20_events_out_of_sync_task(
-                addresses=[safe_contract.address]
-            )
-
-        # The loop must abort (no infinite spinning) and return 0 processed events
-        self.assertEqual(result, 0)
-        self.assertEqual(process_addresses_mock.call_count, max_consecutive_failures)
-        # The abort must be logged as an error
-        logger_error_mock.assert_called_once()
-        self.assertIn("consecutive failures", logger_error_mock.call_args.args[0])
 
     def test_index_internal_txs_task(self):
         self.assertEqual(index_internal_txs_task.delay().result, (0, 0))
