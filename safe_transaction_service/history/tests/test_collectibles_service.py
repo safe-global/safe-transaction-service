@@ -53,6 +53,8 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
         self.assertTrue(result.startswith("http"))
         self.assertIn("ipfs/testing-url/path/?arguments", result)
 
+        self.assertIsNone(ipfs_to_http("ipfs:////]x/y"))
+
         ipfs_with_path_url = "ipfs://ipfs/testing-url/path/?arguments"
         result = ipfs_to_http(ipfs_with_path_url)
         self.assertTrue(result.startswith("http"))
@@ -442,6 +444,23 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
             "http://example.com/token/1",
             "ftp://example.com/token/1",
             "file:///etc/passwd",
+        ):
+            with self.subTest(uri=uri):
+                with self.assertRaises(MetadataRetrievalException):
+                    collectibles_service._retrieve_metadata_from_uri(uri)
+
+    def test_retrieve_metadata_from_malformed_uri(self):
+        """URIs that cannot be parsed fail as not retryable."""
+        collectibles_service = CollectiblesServiceProvider()
+        for uri in (
+            "https://]evil.com/t/1",
+            "https://[::1/x",
+            "https://ex\u2100ample.com/t/1",
+            "https://exa mple.com/t/1",
+            "https://example.com:99999/t/1",
+            f"https://{'a' * 64}.example.com/t/1",
+            "ipfs:////[::1/x",
+            "not-a-uri",
         ):
             with self.subTest(uri=uri):
                 with self.assertRaises(MetadataRetrievalException):

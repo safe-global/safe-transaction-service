@@ -9,6 +9,7 @@ from urllib3.connection import HTTPSConnection
 from urllib3.connectionpool import HTTPSConnectionPool
 from urllib3.exceptions import (
     ConnectTimeoutError,
+    LocationParseError,
     NameResolutionError,
     NewConnectionError,
 )
@@ -51,6 +52,13 @@ class PublicAddressHTTPSConnection(HTTPSConnection):
     """
 
     def _resolve_public_ip_addresses(self) -> list[IPv4Address | IPv6Address]:
+        try:
+            self._dns_host.encode("idna")
+        except UnicodeError:
+            raise LocationParseError(
+                f"'{self._dns_host}', label empty or too long"
+            ) from None
+
         try:
             address_infos = socket.getaddrinfo(
                 self._dns_host, self.port, allowed_gai_family(), socket.SOCK_STREAM

@@ -43,6 +43,8 @@ from ..models import (
     TransactionServiceEventType,
 )
 from ..serializers import TransferType
+from ..services import CollectiblesService
+from ..services.collectibles_service import Collectible
 from ..views_v2 import SafeMultisigTransactionListView
 from .factories import (
     ERC20TransferFactory,
@@ -60,6 +62,69 @@ from .factories import (
 
 
 class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
+    def test_safe_collectibles_with_malformed_token_uri(self):
+        """A token URI that cannot be parsed gives empty metadata, not a server error."""
+        safe_address = SafeContractFactory().address
+        collectible = Collectible(
+            "GoldenSun",
+            "Djinn",
+            "https://random-address.org/logo.png",
+            Account.create().address,
+            28,
+            "https://]evil.com/t/1",
+        )
+        with (
+            self.settings(COLLECTIBLES_ENABLE_DOWNLOAD_METADATA=True),
+            mock.patch.object(
+                CollectiblesService,
+                "get_collectibles",
+                autospec=True,
+                return_value=([collectible], 1),
+            ),
+        ):
+            response = self.client.get(
+                reverse("v2:history:safe-collectibles", args=(safe_address,)),
+                format="json",
+            )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["results"][0]["metadata"], {})
+
+    def test_safe_collectibles_with_malformed_image_uri(self):
+        """A metadata image that is not a valid URI string gives no image, not a server error."""
+        safe_address = SafeContractFactory().address
+        for image in ("ipfs:////]x/y", 1, ["https://random-address.org/logo.png"]):
+            with self.subTest(image=image):
+                collectible = Collectible(
+                    "GoldenSun",
+                    "Djinn",
+                    "https://random-address.org/logo.png",
+                    Account.create().address,
+                    28,
+                    "https://random-address.org/info-28.json",
+                )
+                metadata = {"name": "Djinn", "image": image}
+                with (
+                    mock.patch.object(
+                        CollectiblesService,
+                        "get_collectibles",
+                        autospec=True,
+                        return_value=([collectible], 1),
+                    ),
+                    mock.patch.object(
+                        CollectiblesService,
+                        "get_metadata",
+                        autospec=True,
+                        return_value=metadata,
+                    ),
+                ):
+                    response = self.client.get(
+                        reverse("v2:history:safe-collectibles", args=(safe_address,)),
+                        format="json",
+                    )
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(response.data["results"][0]["metadata"], metadata)
+                self.assertIsNone(response.data["results"][0]["image_uri"])
+
     def test_safe_collectibles_paginated(self):
         safe_address = Account.create().address
 

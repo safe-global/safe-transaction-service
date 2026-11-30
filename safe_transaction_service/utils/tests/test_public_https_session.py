@@ -10,6 +10,7 @@ from django.test import SimpleTestCase
 
 import requests
 import trustme
+from urllib3.exceptions import LocationParseError
 
 from .. import public_https_session
 from ..public_https_session import (
@@ -205,6 +206,13 @@ class TestPublicHttpsSession(SimpleTestCase):
         with self.assertRaises(requests.exceptions.InvalidSchema):
             self.session.get("http://93.184.215.14/", timeout=5)
         create_connection_mock.assert_not_called()
+
+    def test_long_host_label_is_rejected(self):
+        """A host that cannot be IDNA encoded fails as an invalid URL, without resolving it."""
+        getaddrinfo_mock = self.mock_dns_answer("93.184.215.14")
+        with self.assertRaises(LocationParseError):
+            self.session.get(f"https://{'a' * 64}.example.com/", timeout=5)
+        getaddrinfo_mock.assert_not_called()
 
     def start_redirect_server(self, redirect_location: str) -> int:
         """

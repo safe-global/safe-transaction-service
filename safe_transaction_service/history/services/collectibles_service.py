@@ -7,7 +7,7 @@ import operator
 import random
 from collections.abc import Sequence
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 from django.conf import settings
 from django.core.cache import cache as django_cache
@@ -20,6 +20,7 @@ from eth_typing import ChecksumAddress
 from redis import Redis
 from safe_eth.eth import EthereumClient, EthereumNetwork, get_auto_ethereum_client
 from safe_eth.eth.clients import EnsClient
+from urllib3.exceptions import LocationValueError
 
 from safe_transaction_service.tokens.constants import (
     CRYPTO_KITTIES_CONTRACT_ADDRESSES,
@@ -52,11 +53,18 @@ class MetadataRetrievalExceptionTimeout(CollectiblesServiceException):
 
 
 def ipfs_to_http(uri: str | None) -> str | None:
+    """
+    :return: ``uri`` with ``ipfs://`` pointing to the IPFS gateway, or ``None``
+        if the ``ipfs://`` uri cannot be parsed
+    """
     if uri and uri.startswith("ipfs://"):
         uri = uri.replace("ipfs://ipfs/", "ipfs://")
-        return urljoin(
-            settings.IPFS_GATEWAY, uri.replace("ipfs://", "", 1)
-        )  # Use ipfs gateway
+        try:
+            return urljoin(
+                settings.IPFS_GATEWAY, uri.replace("ipfs://", "", 1)
+            )  # Use ipfs gateway
+        except ValueError:
+            return None
     return uri
 
 
@@ -123,8 +131,8 @@ class CollectibleWithMetadata(Collectible):
             return None
 
         for key in ("image", "image_url", "image_uri", "imageUri", "imageUrl"):
-            if key in self.metadata:
-                return self.metadata[key]
+            if isinstance(image := self.metadata.get(key), str):
+                return image
 
         for key, value in self.metadata.items():
             if (
@@ -248,10 +256,9 @@ class CollectiblesService:
         if base_64_decoded := self._decode_base64_uri(uri):
             return base_64_decoded
 
-        uri = ipfs_to_http(uri)
-
-        if urlparse(uri).scheme != "https":
+        if not (fetch_uri := ipfs_to_http(uri)):
             raise MetadataRetrievalException(uri)
+        uri = fetch_uri
 
         try:
             logger.debug("Getting metadata for uri=%s", uri)
@@ -288,6 +295,9 @@ class CollectiblesService:
             NonPublicAddressError,
             requests.TooManyRedirects,
             requests.exceptions.InvalidSchema,
+            requests.exceptions.InvalidURL,
+            requests.exceptions.MissingSchema,
+            LocationValueError,
         ) as e:
             raise MetadataRetrievalException(f"{uri}: {e}") from e
         except (OSError, ValueError) as e:
