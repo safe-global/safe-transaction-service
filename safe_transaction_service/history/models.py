@@ -231,15 +231,15 @@ class IndexingStatusManager(models.Manager):
         )
 
     def advance_erc20_721_indexing_status(
-        self, from_block_number: int, block_number: int
+        self, from_block_number: int, next_block_number: int
     ) -> IndexingStatusAdvanceResult:
         """
-        Move the indexing block number forward to `block_number` after indexing from `from_block_number`.
+        Move the indexing block number forward to `next_block_number` after indexing from `from_block_number`.
         It never moves backwards, as indexing runs can overlap.
 
         :param from_block_number: Block number the indexing run started from
-        :param block_number: Next block number to index
-        :return: `ADVANCED` if updated, `ALREADY_AHEAD` if it was already `>= block_number`, or `REORG_DETECTED`
+        :param next_block_number:
+        :return: `ADVANCED` if updated, `ALREADY_AHEAD` if it was already `>= next_block_number`, or `REORG_DETECTED`
                  if it was rewound below `from_block_number`
         """
         with transaction.atomic():
@@ -248,9 +248,9 @@ class IndexingStatusManager(models.Manager):
             )
             if indexing_status.block_number < from_block_number:
                 return IndexingStatusAdvanceResult.REORG_DETECTED
-            if indexing_status.block_number >= block_number:
+            if indexing_status.block_number >= next_block_number:
                 return IndexingStatusAdvanceResult.ALREADY_AHEAD
-            indexing_status.block_number = block_number
+            indexing_status.block_number = next_block_number
             indexing_status.save(update_fields=["block_number"])
             return IndexingStatusAdvanceResult.ADVANCED
 
