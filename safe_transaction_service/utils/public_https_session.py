@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 import socket
+import sys
+from collections.abc import Sequence
 from http.cookiejar import DefaultCookiePolicy
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
+from urllib.parse import unquote, urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -80,7 +83,7 @@ class PublicAddressHTTPSConnection(HTTPSConnection):
         connect_error: OSError | None = None
         for public_ip_address in self._resolve_public_ip_addresses():
             try:
-                return create_connection(
+                connected_socket = create_connection(
                     (str(public_ip_address), self.port),
                     self.timeout,
                     source_address=self.source_address,
@@ -88,6 +91,9 @@ class PublicAddressHTTPSConnection(HTTPSConnection):
                 )
             except OSError as e:
                 connect_error = e
+            else:
+                sys.audit("http.client.connect", self, self.host, self.port)
+                return connected_socket
 
         if isinstance(connect_error, TimeoutError):
             raise ConnectTimeoutError(
@@ -117,9 +123,29 @@ class PublicAddressHTTPSAdapter(HTTPAdapter):
         )
 
 
-def build_public_https_session(max_redirects: int) -> requests.Session:
+class TrustedURLPrefixHTTPAdapter(HTTPAdapter):
     """
-    :param max_redirects: every redirect target goes through the same check
+    Sends requests without the address check. Rejects ``..`` path segments,
+    also percent encoded, as the server could resolve them to a path outside
+    the trusted url prefix.
+    """
+
+    def send(self, request, *args, **kwargs):
+        if ".." in unquote(urlsplit(request.url).path).split("/"):
+            raise requests.exceptions.InvalidURL(
+                f"{request.url} has a '..' path segment"
+            )
+        return super().send(request, *args, **kwargs)
+
+
+def build_public_https_session(
+    max_redirects: int, trusted_url_prefixes: Sequence[str] = ()
+) -> requests.Session:
+    """
+    :param max_redirects: every redirect target goes through the same checks
+    :param trusted_url_prefixes: urls like ``http://ipfs:8080/ipfs/``. Urls
+        under them skip the checks, so they can use ``http`` and non public
+        addresses
     :return: session that raises :class:`NonPublicAddressError` when a request
         or one of its redirects targets an address that is not public, and
         :class:`requests.exceptions.InvalidSchema` when it is not ``https``
@@ -132,4 +158,10 @@ def build_public_https_session(max_redirects: int) -> requests.Session:
     session.max_redirects = max_redirects
     session.adapters.clear()
     session.mount("https://", PublicAddressHTTPSAdapter())
+    trusted_url_prefix_adapter = TrustedURLPrefixHTTPAdapter()
+    for trusted_url_prefix in trusted_url_prefixes:
+        session.mount(
+            requests.Request("GET", trusted_url_prefix).prepare().url,
+            trusted_url_prefix_adapter,
+        )
     return session

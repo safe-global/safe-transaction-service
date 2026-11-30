@@ -22,6 +22,10 @@ from safe_transaction_service.tokens.models import Token
 from safe_transaction_service.tokens.tests.factories import TokenFactory
 from safe_transaction_service.utils.public_https_session import NonPublicAddressError
 from safe_transaction_service.utils.redis import get_redis
+from safe_transaction_service.utils.tests.http_server import (
+    JsonHandler,
+    start_http_server,
+)
 
 from ..services import CollectiblesService
 from ..services.collectibles_service import (
@@ -465,6 +469,19 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
             with self.subTest(uri=uri):
                 with self.assertRaises(MetadataRetrievalException):
                     collectibles_service._retrieve_metadata_from_uri(uri)
+
+    def test_retrieve_metadata_from_trusted_ipfs_gateway(self):
+        """The configured IPFS gateway is reached over http on a non public address."""
+        port = start_http_server(self, JsonHandler).server_address[1]
+
+        with self.settings(IPFS_GATEWAY=f"http://127.0.0.1:{port}/ipfs/"):
+            collectibles_service = CollectiblesService(
+                self.ethereum_client, get_redis()
+            )
+            self.assertEqual(
+                collectibles_service._retrieve_metadata_from_uri("ipfs://QmTest/1"),
+                {"name": "Octopus"},
+            )
 
     def test_retrieve_metadata_from_uri_not_retryable_request_errors(self):
         """Rejected targets, redirects to other schemes and too many redirects are not retried."""

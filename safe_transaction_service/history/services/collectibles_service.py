@@ -176,7 +176,8 @@ class CollectiblesService:
         self.ethereum_network = ethereum_client.get_network()
         self.redis = redis
         self.metadata_https_session = build_public_https_session(
-            max_redirects=self.METADATA_MAX_REDIRECTS
+            max_redirects=self.METADATA_MAX_REDIRECTS,
+            trusted_url_prefixes=[settings.IPFS_GATEWAY],
         )
 
         base_url = settings.ENS_SUBGRAPH_URL
@@ -244,7 +245,8 @@ class CollectiblesService:
 
     def _retrieve_metadata_from_uri(self, uri: str) -> Any:
         """
-        Get metadata from URI. IPFS, HTTPS, and BASE64/JSON are supported
+        Get metadata from URI. IPFS, HTTPS, and BASE64/JSON are supported.
+        Plain HTTP is only allowed for the configured IPFS gateway.
 
         :param uri: Metadata URI, like https://example.org/token/3 or ipfs://<keccak256>
         :return: Metadata as a decoded json

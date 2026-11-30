@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 import socket
 import ssl
-import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import ip_address
 from unittest import mock
 
@@ -18,24 +16,13 @@ from ..public_https_session import (
     build_public_https_session,
     is_public_ip_address,
 )
+from .http_server import JsonHandler, RedirectHandler, start_http_server
 
 
 def build_address_info(address: str) -> tuple:
     if ":" in address:
         return socket.AF_INET6, socket.SOCK_STREAM, 6, "", (address, 443, 0, 0)
     return socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, 443)
-
-
-class RedirectHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(302)
-        self.send_header("Location", self.server.redirect_location)
-        self.send_header("Set-Cookie", "session=attacker; Path=/")
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
-    def log_message(self, format, *args):
-        pass
 
 
 class TestIsPublicIpAddress(SimpleTestCase):
@@ -207,13 +194,6 @@ class TestPublicHttpsSession(SimpleTestCase):
             self.session.get("http://93.184.215.14/", timeout=5)
         create_connection_mock.assert_not_called()
 
-    def test_long_host_label_is_rejected(self):
-        """A host that cannot be IDNA encoded fails as an invalid URL, without resolving it."""
-        getaddrinfo_mock = self.mock_dns_answer("93.184.215.14")
-        with self.assertRaises(LocationParseError):
-            self.session.get(f"https://{'a' * 64}.example.com/", timeout=5)
-        getaddrinfo_mock.assert_not_called()
-
     def start_redirect_server(self, redirect_location: str) -> int:
         """
         Starts an https server on loopback that redirects every request, makes
@@ -224,14 +204,8 @@ class TestPublicHttpsSession(SimpleTestCase):
         server_ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         server_ssl_context.minimum_version = ssl.TLSVersion.TLSv1_2
         certificate_authority.issue_cert("127.0.0.1").configure_cert(server_ssl_context)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), RedirectHandler)
-        server.socket = server_ssl_context.wrap_socket(server.socket, server_side=True)
+        server = start_http_server(self, RedirectHandler, server_ssl_context)
         server.redirect_location = redirect_location
-        threading.Thread(
-            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
-        ).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
 
         self.session.verify = self.enterContext(
             certificate_authority.cert_pem.tempfile()
@@ -308,3 +282,68 @@ class TestPublicHttpsSession(SimpleTestCase):
                 proxies={"https": "http://93.184.215.14:3128"},
                 timeout=5,
             )
+
+    def test_long_host_label_is_rejected(self):
+        """A host that cannot be IDNA encoded fails as an invalid URL, without resolving it."""
+        getaddrinfo_mock = self.mock_dns_answer("93.184.215.14")
+        with self.assertRaises(LocationParseError):
+            self.session.get(f"https://{'a' * 64}.example.com/", timeout=5)
+        getaddrinfo_mock.assert_not_called()
+
+    def test_trusted_url_prefix_skips_checks(self):
+        """Urls under a trusted prefix are reached over http on a non public address."""
+        port = start_http_server(self, JsonHandler).server_address[1]
+        session = build_public_https_session(
+            max_redirects=3, trusted_url_prefixes=[f"http://127.0.0.1:{port}/ipfs/"]
+        )
+        response = session.get(f"http://127.0.0.1:{port}/ipfs/Qm/1", timeout=5)
+        self.assertEqual(response.json(), {"name": "Octopus"})
+
+    def test_trust_is_limited_to_the_url_prefix(self):
+        """Other paths, ports, schemes and hosts that look like the trusted prefix are still checked."""
+        session = build_public_https_session(
+            max_redirects=3, trusted_url_prefixes=["http://127.0.0.1:8080/ipfs/"]
+        )
+        create_connection_mock = self.mock_create_connection()
+        for url, expected_exception in (
+            ("http://127.0.0.1:8080/api/v0/version", requests.exceptions.InvalidSchema),
+            (
+                "http://127.0.0.1:8080/ipfs/../api/v0/version",
+                requests.exceptions.InvalidSchema,
+            ),
+            (
+                "http://127.0.0.1:8080/ipfs/%2e%2e/api/v0/version",
+                requests.exceptions.InvalidURL,
+            ),
+            (
+                "http://127.0.0.1:8080/ipfs/Qm/%2E%2E/%2e%2e/api",
+                requests.exceptions.InvalidURL,
+            ),
+            ("http://127.0.0.1:8081/ipfs/Qm", requests.exceptions.InvalidSchema),
+            (
+                "http://127.0.0.1:8080@10.0.0.5/ipfs/Qm",
+                requests.exceptions.InvalidSchema,
+            ),
+            ("https://127.0.0.1:8080/ipfs/Qm", NonPublicAddressError),
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(expected_exception):
+                    session.get(url, timeout=5)
+        create_connection_mock.assert_not_called()
+
+    def test_redirect_from_trusted_url_prefix_is_checked(self):
+        """A redirect from a trusted prefix to a url outside it goes through the checks."""
+        server = start_http_server(self, RedirectHandler)
+        port = server.server_address[1]
+        session = build_public_https_session(
+            max_redirects=3, trusted_url_prefixes=[f"http://127.0.0.1:{port}/ipfs/"]
+        )
+        for redirect_location, expected_exception in (
+            ("https://169.254.169.254/latest/meta-data/", NonPublicAddressError),
+            ("http://10.0.0.5/", requests.exceptions.InvalidSchema),
+            ("/api/v0/version", requests.exceptions.InvalidSchema),
+        ):
+            with self.subTest(redirect_location=redirect_location):
+                server.redirect_location = redirect_location
+                with self.assertRaises(expected_exception):
+                    session.get(f"http://127.0.0.1:{port}/ipfs/Qm/1", timeout=5)
