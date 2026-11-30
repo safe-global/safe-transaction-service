@@ -32,6 +32,7 @@ from ..models import (
     EthereumTx,
     EthereumTxCallType,
     IndexingStatus,
+    IndexingStatusAdvanceResult,
     InternalTx,
     InternalTxDecoded,
     MultisigConfirmation,
@@ -150,22 +151,80 @@ class TestIndexingStatus(TestCase):
             IndexingStatus.objects.get_erc20_721_indexing_status().block_number, 2
         )
 
-        self.assertTrue(
-            IndexingStatus.objects.set_erc20_721_indexing_status(
-                10, from_block_number=2
-            )
+    def test_advance_erc20_721_indexing_status(self):
+        """
+        The indexing block number moves forward, unless a reorg rewound it
+        below the block number the indexing run started from.
+        """
+        IndexingStatus.objects.set_erc20_721_indexing_status(2)
+
+        self.assertEqual(
+            IndexingStatus.objects.advance_erc20_721_indexing_status(2, 10),
+            IndexingStatusAdvanceResult.ADVANCED,
         )
         self.assertEqual(
             IndexingStatus.objects.get_erc20_721_indexing_status().block_number, 10
         )
 
-        self.assertFalse(
-            IndexingStatus.objects.set_erc20_721_indexing_status(
-                20, from_block_number=11
-            )
+        self.assertEqual(
+            IndexingStatus.objects.advance_erc20_721_indexing_status(11, 20),
+            IndexingStatusAdvanceResult.REORG_DETECTED,
         )
         self.assertEqual(
             IndexingStatus.objects.get_erc20_721_indexing_status().block_number, 10
+        )
+
+    def test_advance_erc20_721_indexing_status_never_moves_backwards(self):
+        """
+        Two overlapping indexing runs start from the same block. The run that
+        scanned a smaller range finishes last and must not move the indexing
+        block number backwards.
+        """
+        start_block_number = 1_000
+        IndexingStatus.objects.set_erc20_721_indexing_status(start_block_number)
+
+        # Run A scans [1_000, 2_999] and finishes first
+        self.assertEqual(
+            IndexingStatus.objects.advance_erc20_721_indexing_status(
+                start_block_number, 3_000
+            ),
+            IndexingStatusAdvanceResult.ADVANCED,
+        )
+        # Run B scans [1_000, 1_049] and finishes later
+        self.assertEqual(
+            IndexingStatus.objects.advance_erc20_721_indexing_status(
+                start_block_number, 1_050
+            ),
+            IndexingStatusAdvanceResult.ALREADY_AHEAD,
+        )
+        self.assertEqual(
+            IndexingStatus.objects.get_erc20_721_indexing_status().block_number,
+            3_000,
+        )
+
+        # A run that ends at the same block is already ahead too
+        self.assertEqual(
+            IndexingStatus.objects.advance_erc20_721_indexing_status(
+                start_block_number, 3_000
+            ),
+            IndexingStatusAdvanceResult.ALREADY_AHEAD,
+        )
+
+    def test_rewind_erc20_721_indexing_status(self):
+        """
+        Rewind moves the indexing block number backwards, but never forwards.
+        """
+        IndexingStatus.objects.set_erc20_721_indexing_status(100)
+
+        self.assertEqual(IndexingStatus.objects.rewind_erc20_721_indexing_status(50), 1)
+        self.assertEqual(
+            IndexingStatus.objects.get_erc20_721_indexing_status().block_number, 50
+        )
+
+        self.assertEqual(IndexingStatus.objects.rewind_erc20_721_indexing_status(50), 0)
+        self.assertEqual(IndexingStatus.objects.rewind_erc20_721_indexing_status(80), 0)
+        self.assertEqual(
+            IndexingStatus.objects.get_erc20_721_indexing_status().block_number, 50
         )
 
 

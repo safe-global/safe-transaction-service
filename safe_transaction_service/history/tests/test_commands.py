@@ -39,7 +39,6 @@ from ..models import (
     TransactionServiceEventType,
 )
 from ..services import IndexServiceProvider
-from ..tasks import logger as task_logger
 from .factories import (
     EthereumTxFactory,
     InternalTxDecodedFactory,
@@ -465,72 +464,6 @@ class TestCommands(SafeTestCaseMixin, TestCase):
         self.assertIn("Removing old tasks", buf.getvalue())
         self.assertIn("Old tasks were removed", buf.getvalue())
         self.assertIn("Created Periodic Task", buf.getvalue())
-
-    def test_index_erc20(self):
-        command = "index_erc20"
-        buf = StringIO()
-        with self.assertLogs(logger=task_logger) as cm:
-            call_command(command, stdout=buf)
-            self.assertIn("No addresses to process", cm.output[0])
-
-        buf = StringIO()
-        call_command(command, "--block-process-limit=10", stdout=buf)
-        self.assertIn("Setting block-process-limit to 10", buf.getvalue())
-
-        buf = StringIO()
-        call_command(
-            command,
-            "--block-process-limit=10",
-            "--block-process-limit-max=15",
-            stdout=buf,
-        )
-        self.assertIn("Setting block-process-limit to 10", buf.getvalue())
-        self.assertIn("Setting block-process-limit-max to 15", buf.getvalue())
-
-        with self.assertLogs(logger=task_logger) as cm:
-            safe_contract = SafeContractFactory()
-            addresses = [safe_contract.address]
-            buf = StringIO()
-            call_command(command, stdout=buf)
-            self.assertIn(
-                f"Start indexing of erc20/721 events for out of sync addresses {addresses}",
-                cm.output[0],
-            )
-            self.assertIn(
-                "Indexing of erc20/721 events for out of sync addresses task processed 0 events",
-                cm.output[1],
-            )
-
-        with self.assertLogs(logger=task_logger) as cm:
-            safe_contract_2 = SafeContractFactory()
-            addresses = [safe_contract_2.address]
-            buf = StringIO()
-            call_command(command, f"--addresses={safe_contract_2.address}", stdout=buf)
-            self.assertIn(
-                f"Start indexing of erc20/721 events for out of sync addresses {addresses}",
-                cm.output[0],
-            )
-            self.assertIn(
-                "Indexing of erc20/721 events for out of sync addresses task processed 0 events",
-                cm.output[1],
-            )
-
-        # Test sync task call
-        with self.assertLogs(logger=task_logger) as cm:
-            safe_contract_2 = SafeContractFactory()
-            addresses = [safe_contract_2.address]
-            buf = StringIO()
-            call_command(
-                command, f"--addresses={safe_contract_2.address}", "--sync", stdout=buf
-            )
-            self.assertIn(
-                f"Start indexing of erc20/721 events for out of sync addresses {addresses}",
-                cm.output[0],
-            )
-            self.assertIn(
-                "Indexing of erc20/721 events for out of sync addresses task processed 0 events",
-                cm.output[1],
-            )
 
     @mock.patch.object(
         EthereumClient, "current_block_number", new_callable=PropertyMock

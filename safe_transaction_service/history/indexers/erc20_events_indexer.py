@@ -20,6 +20,7 @@ from ..models import (
     ERC20Transfer,
     ERC721Transfer,
     IndexingStatus,
+    IndexingStatusAdvanceResult,
     SafeContract,
     SafeRelevantTransaction,
     TokenTransfer,
@@ -374,18 +375,27 @@ class Erc20EventsIndexer(EventsIndexer):
         :param addresses:
         :param from_block_number:
         :param to_block_number:
-        :return: `True` if table was updated, `False` otherwise
+        :return: `False` if a reorg was detected, `True` otherwise, also when another indexing run already
+                 went further
         """
         # Keep indexing going on the next block
         new_to_block_number = to_block_number + 1
-        updated = IndexingStatus.objects.set_erc20_721_indexing_status(
-            new_to_block_number, from_block_number=from_block_number
+        advance_result = IndexingStatus.objects.advance_erc20_721_indexing_status(
+            from_block_number, new_to_block_number
         )
-        if not updated:
+        if advance_result == IndexingStatusAdvanceResult.ALREADY_AHEAD:
+            logger.warning(
+                "%s: erc20_721 indexing status is already ahead, another indexing run went further "
+                "from-block-number=%d to-block-number=%d",
+                self.__class__.__name__,
+                from_block_number,
+                to_block_number,
+            )
+        elif advance_result == IndexingStatusAdvanceResult.REORG_DETECTED:
             logger.warning(
                 "%s: Possible reorg - Cannot update erc20_721 indexing status from-block-number=%d to-block-number=%d",
                 self.__class__.__name__,
                 from_block_number,
                 to_block_number,
             )
-        return updated
+        return advance_result != IndexingStatusAdvanceResult.REORG_DETECTED
