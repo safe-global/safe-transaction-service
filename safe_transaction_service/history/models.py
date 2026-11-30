@@ -40,7 +40,7 @@ from django.db.models.expressions import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce, Greatest
+from django.db.models.functions import Coalesce
 from django.db.models.query import RawQuerySet
 from django.db.models.signals import Signal
 from django.utils import timezone
@@ -136,6 +136,12 @@ class IndexingStatusType(Enum):
     ERC20_721_EVENTS = 0
 
 
+class IndexingStatusAdvanceResult(Enum):
+    ADVANCED = 0
+    ALREADY_AHEAD = 1
+    REORG_DETECTED = 2
+
+
 class TransferDict(TypedDict):
     block_number: int
     transaction_hash: HexBytes
@@ -213,25 +219,37 @@ class IndexingStatusManager(models.Manager):
     def get_erc20_721_indexing_status(self) -> IndexingStatus:
         return self.get(indexing_type=IndexingStatusType.ERC20_721_EVENTS.value)
 
-    def set_erc20_721_indexing_status(
-        self, block_number: int, from_block_number: int | None = None
-    ) -> bool:
+    def set_erc20_721_indexing_status(self, block_number: int) -> bool:
         """
-
         :param block_number:
-        :param from_block_number: If provided, only update the field if it is `>= from_block_number`, to protect
-                                  from reorgs, and never move it backwards, as indexing runs can overlap
-        :return: `False` if a reorg was detected, `True` otherwise, also when `block_number` is kept because
-                 it was already higher
+        :return: `True` if updated, `False` otherwise
         """
-        queryset = self.filter(indexing_type=IndexingStatusType.ERC20_721_EVENTS.value)
-        if from_block_number is None:
-            return bool(queryset.update(block_number=block_number))
         return bool(
-            queryset.filter(block_number__gte=from_block_number).update(
-                block_number=Greatest(F("block_number"), block_number)
+            self.filter(indexing_type=IndexingStatusType.ERC20_721_EVENTS.value).update(
+                block_number=block_number
             )
         )
+
+    def advance_erc20_721_indexing_status(
+        self, from_block_number: int, block_number: int
+    ) -> IndexingStatusAdvanceResult:
+        """
+        Move the indexing block number forward to `block_number` after indexing from `from_block_number`.
+        It never moves backwards, as indexing runs can overlap.
+
+        :param from_block_number: Block number the indexing run started from
+        :param block_number: Next block number to index
+        :return: `ADVANCED` if updated, `ALREADY_AHEAD` if it was already `>= block_number`, or `REORG_DETECTED`
+                 if it was rewound below `from_block_number`
+        """
+        queryset = self.filter(indexing_type=IndexingStatusType.ERC20_721_EVENTS.value)
+        if queryset.filter(
+            block_number__gte=from_block_number, block_number__lt=block_number
+        ).update(block_number=block_number):
+            return IndexingStatusAdvanceResult.ADVANCED
+        if queryset.filter(block_number__gte=block_number).exists():
+            return IndexingStatusAdvanceResult.ALREADY_AHEAD
+        return IndexingStatusAdvanceResult.REORG_DETECTED
 
     def rewind_erc20_721_indexing_status(self, block_number: int) -> int:
         """

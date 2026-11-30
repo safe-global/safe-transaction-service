@@ -256,6 +256,49 @@ class TestErc20EventsIndexer(EthereumTestCaseMixin, TestCase):
             [TransactionServiceEventType.OUTGOING_TOKEN.name],
         )
 
+    def test_update_monitored_addresses(self):
+        """
+        An indexing run overtaken by another run keeps the higher block number
+        and logs a warning. Only a reorg makes the update fail.
+        """
+        logger_name = "safe_transaction_service.history.indexers.erc20_events_indexer"
+        IndexingStatus.objects.set_erc20_721_indexing_status(1_000)
+
+        self.assertTrue(
+            self.erc20_events_indexer.update_monitored_addresses(set(), 1_000, 2_999)
+        )
+        self.assertEqual(
+            IndexingStatus.objects.get_erc20_721_indexing_status().block_number,
+            3_000,
+        )
+
+        # Overtaken run: it started at the same block but scanned less
+        with self.assertLogs(logger_name, level="WARNING") as cm:
+            self.assertTrue(
+                self.erc20_events_indexer.update_monitored_addresses(
+                    set(), 1_000, 1_049
+                )
+            )
+        self.assertIn("already ahead", cm.output[0])
+        self.assertIn("from-block-number=1000 to-block-number=1049", cm.output[0])
+        self.assertEqual(
+            IndexingStatus.objects.get_erc20_721_indexing_status().block_number,
+            3_000,
+        )
+
+        # Reorg: the block number was rewound below the start of the run
+        IndexingStatus.objects.rewind_erc20_721_indexing_status(900)
+        with self.assertLogs(logger_name, level="WARNING") as cm:
+            self.assertFalse(
+                self.erc20_events_indexer.update_monitored_addresses(
+                    set(), 1_000, 2_999
+                )
+            )
+        self.assertIn("Possible reorg", cm.output[0])
+        self.assertEqual(
+            IndexingStatus.objects.get_erc20_721_indexing_status().block_number, 900
+        )
+
     def test_get_almost_updated_addresses(self):
         self.assertIsNone(self.erc20_events_indexer.addresses_cache)
         self.assertEqual(
