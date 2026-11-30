@@ -242,14 +242,17 @@ class IndexingStatusManager(models.Manager):
         :return: `ADVANCED` if updated, `ALREADY_AHEAD` if it was already `>= block_number`, or `REORG_DETECTED`
                  if it was rewound below `from_block_number`
         """
-        queryset = self.filter(indexing_type=IndexingStatusType.ERC20_721_EVENTS.value)
-        if queryset.filter(
-            block_number__gte=from_block_number, block_number__lt=block_number
-        ).update(block_number=block_number):
+        with transaction.atomic():
+            indexing_status = self.select_for_update().get(
+                indexing_type=IndexingStatusType.ERC20_721_EVENTS.value
+            )
+            if indexing_status.block_number < from_block_number:
+                return IndexingStatusAdvanceResult.REORG_DETECTED
+            if indexing_status.block_number >= block_number:
+                return IndexingStatusAdvanceResult.ALREADY_AHEAD
+            indexing_status.block_number = block_number
+            indexing_status.save(update_fields=["block_number"])
             return IndexingStatusAdvanceResult.ADVANCED
-        if queryset.filter(block_number__gte=block_number).exists():
-            return IndexingStatusAdvanceResult.ALREADY_AHEAD
-        return IndexingStatusAdvanceResult.REORG_DETECTED
 
     def rewind_erc20_721_indexing_status(self, block_number: int) -> int:
         """
