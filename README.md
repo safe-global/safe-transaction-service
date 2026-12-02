@@ -22,6 +22,7 @@ a transaction that is pending to be sent to the blockchain.
 
 - [Docs](https://docs.safe.global/core-api/api-overview#architecture)
 - [Deploying the service](https://github.com/safe-global/safe-infrastructure)
+- [Events](docs/events.md): how to subscribe to the RabbitMQ events and the payload of every event
 
 ## Setup for development
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and then install the
