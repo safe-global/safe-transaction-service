@@ -504,29 +504,6 @@ class ProxyFactoryAdmin(MonitoredAddressAdmin):
     pass
 
 
-class SafeContractERC20ListFilter(admin.SimpleListFilter):
-    # Human-readable title which will be displayed in the
-    # right admin sidebar just above the filter options.
-    title = "ERC20 Indexation"
-
-    # Parameter for the filter that will be used in the URL query.
-    parameter_name = "erc20_indexation"
-
-    def lookups(self, request, model_admin):
-        return (
-            ("YES", "ERC20 Indexation updated"),
-            ("NO", "ERC20 Indexation not updated"),
-        )
-
-    def queryset(self, request, queryset):
-        current_block_number = get_auto_ethereum_client().current_block_number
-        condition = {"erc20_block_number__gte": current_block_number - 200}
-        if self.value() == "YES":
-            return queryset.filter(**condition)
-        elif self.value() == "NO":
-            return queryset.exclude(**condition)
-
-
 @admin.register(SafeContract)
 class SafeContractAdmin(AdvancedAdminSearchMixin, admin.ModelAdmin):
     inlines = (SafeContractDelegateInline,)
@@ -536,7 +513,7 @@ class SafeContractAdmin(AdvancedAdminSearchMixin, admin.ModelAdmin):
         "address",
         "ethereum_tx_id",
     )
-    list_filter = (SafeContractERC20ListFilter, "banned")
+    list_filter = ("banned",)
     list_select_related = ("ethereum_tx",)
     ordering = ["-created"]
     raw_id_fields = ("ethereum_tx",)
