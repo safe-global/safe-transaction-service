@@ -590,9 +590,8 @@ class TestCommands(SafeTestCaseMixin, TestCase):
                     SafeEventsIndexer, "find_relevant_elements", return_value=[]
                 ) as find_relevant_elements_mock,
             ):
-                safe_l2_master_copy = SafeMasterCopyFactory(l2=True)
+                SafeMasterCopyFactory(l2=True)
                 buf = StringIO()
-                from_block_number = 200
                 block_process_limit = 500
 
                 safe_address_1 = Account.create().address

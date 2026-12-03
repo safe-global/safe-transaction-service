@@ -9,6 +9,7 @@ from hexbytes import HexBytes
 from safe_eth.eth.constants import NULL_ADDRESS
 from safe_eth.eth.contracts import get_proxy_factory_V1_5_0_contract
 from safe_eth.eth.ethereum_client import TracingManager
+from safe_eth.eth.tests.mocks.mock_internal_txs import creation_internal_txs
 from safe_eth.safe.tests.safe_test_case import SafeTestCaseMixin
 from web3 import Web3
 
@@ -29,7 +30,7 @@ from .mocks.mocks_safe_creation import (
     multisend_creation_mock,
     rhinestone_relay_creation_mock,
 )
-from .mocks.traces import create_trace, creation_internal_txs
+from .mocks.traces import create_trace
 
 
 class TestSafeService(SafeTestCaseMixin, TestCase):
