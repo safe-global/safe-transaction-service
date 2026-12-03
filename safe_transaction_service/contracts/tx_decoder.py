@@ -120,6 +120,8 @@ mutex = Lock()
 @cache
 def get_db_tx_decoder() -> DbTxDecoder:
     """
+    Get the tx decoder with every ABI in the database.
+
     :return: Tx decoder with every ABI in the database loaded and indexed by function opcode
     .. note::
         Be careful when calling this function in a concurrent way, as if cache is not generated it will compute
@@ -152,7 +154,9 @@ def get_safe_tx_decoder() -> SafeTxDecoder:
 
 class SafeTxDecoder:
     """
-    Decode simple txs for Safe contracts. No multisend or nested transactions are decoded
+    Decode simple txs for Safe contracts.
+
+    No multisend or nested transactions are decoded
     """
 
     EXEC_TRANSACTION_SELECTOR = HexBytes("0x6a761202")
@@ -172,6 +176,8 @@ class SafeTxDecoder:
         self, data: bytes, address: ChecksumAddress | None = None
     ) -> ABIFunction | None:
         """
+        Get the ABI function for ``data``.
+
         :param data: transaction data
         :param address: contract address in case of ABI colliding
         :return: Abi function for data if it can be decoded, `None` if not found
@@ -185,7 +191,7 @@ class SafeTxDecoder:
         self, data: bytes | str, address: ChecksumAddress | None = None
     ) -> tuple[str, list[tuple[str, str, Any]]]:
         """
-        Decode tx data
+        Decode tx data.
 
         :param data: Tx data as `hex string` or `bytes`
         :param address: contract address in case of ABI colliding
@@ -194,7 +200,6 @@ class SafeTxDecoder:
         :raises: CannotDecode if data cannot be decoded. You should catch this exception when using this function
         :raises: UnexpectedProblemDecoding if there's an unexpected problem decoding (it shouldn't happen)
         """
-
         if not data:
             raise CannotDecode(data)
 
@@ -222,6 +227,8 @@ class SafeTxDecoder:
         self, abi: Sequence[ABIFunction]
     ) -> dict[bytes, ABIFunction]:
         """
+        Map every function selector of the ABI to its function.
+
         :param abi: ABI
         :return: Dictionary with function selector as bytes and the ContractFunction
         """
@@ -235,6 +242,8 @@ class SafeTxDecoder:
         self, abis: Sequence[Sequence[ABIFunction]]
     ) -> dict[bytes, ABIFunction]:
         """
+        Map every function selector of the ABIs to its function.
+
         :param abis: Contract ABIs. Last ABIs on the Sequence have preference if there's a collision on the
         selector
         :return: Dictionary with function selector as bytes and the function abi
@@ -249,8 +258,10 @@ class SafeTxDecoder:
 
     def _parse_decoded_arguments(self, value_decoded: Any) -> Any:
         """
-        Parse decoded arguments, like converting `bytes` to hexadecimal `str` or `int` and `float` to `str` (to
-        prevent problems when deserializing in another languages like JavaScript
+        Parse decoded arguments, like converting `bytes` to hexadecimal `str`.
+
+        `int` and `float` are converted to `str` too. These conversions prevent problems
+        when deserializing in another languages like JavaScript
 
         :param value_decoded:
         :return: dict[str, Any]
@@ -261,7 +272,7 @@ class SafeTxDecoder:
 
     def add_abi(self, abi: ABIFunction) -> bool:
         """
-        Add a new abi without rebuilding the entire decoder
+        Add a new abi without rebuilding the entire decoder.
 
         :return: True if decoder updated, False otherwise
         """
@@ -278,7 +289,7 @@ class SafeTxDecoder:
         self, data: bytes, parameters: Sequence[dict[str, Any]]
     ) -> Sequence[dict[str, Any]]:
         """
-        Decode inner data for function parameters, e.g. Multisend `data` or `data` in Gnosis Safe `execTransaction`
+        Decode inner data for function parameters, e.g. Multisend `data` or `data` in Gnosis Safe `execTransaction`.
 
         :param data:
         :param parameters:
@@ -290,7 +301,7 @@ class SafeTxDecoder:
         self, data: bytes | str, address: ChecksumAddress | None = None
     ) -> tuple[str, list[ParameterDecoded]]:
         """
-        Decode tx data and return a list of dictionaries
+        Decode tx data and return a list of dictionaries.
 
         :param data: Tx data as `hex string` or `bytes`
         :param address: contract address in case of ABI colliding
@@ -313,7 +324,7 @@ class SafeTxDecoder:
         self, data: bytes | str, address: ChecksumAddress | None = None
     ) -> tuple[str, dict[str, Any]]:
         """
-        Decode tx data and return all the parameters in the same dictionary
+        Decode tx data and return all the parameters in the same dictionary.
 
         :param data: Tx data as `hex string` or `bytes`
         :param address: contract address in case of ABI colliding
@@ -347,7 +358,7 @@ class SafeTxDecoder:
         self, data: str | bytes, address: ChecksumAddress | None = None
     ) -> DataDecoded | None:
         """
-        Return data prepared for serializing
+        Return data prepared for serializing.
 
         :param data:
         :param address: contract address in case of ABI colliding
@@ -365,9 +376,7 @@ class SafeTxDecoder:
 
 
 class TxDecoder(SafeTxDecoder):
-    """
-    Decode MultiSend and use some hardcoded ABIs (Gnosis contracts, erc20/721 tokens...)
-    """
+    """Decode MultiSend and use some hardcoded ABIs (Gnosis contracts, erc20/721 tokens...)."""
 
     @cached_property
     def multisend_abis(self) -> list[Sequence[ABIFunction]]:
@@ -379,7 +388,7 @@ class TxDecoder(SafeTxDecoder):
 
     def decode_multisend_data(self, data: bytes | str) -> list[MultisendDecoded]:
         """
-        Decodes Multisend raw data to Multisend dictionary
+        Decode Multisend raw data to Multisend dictionary.
 
         :param data:
         :return:
@@ -409,8 +418,9 @@ class TxDecoder(SafeTxDecoder):
 
     def _parse_decoded_arguments(self, value_decoded: Any) -> Any:
         """
-        Add custom parsing to the decoded function arguments. Convert numbers to strings and
-        recursively parse lists, tuples and sets.
+        Add custom parsing to the decoded function arguments.
+
+        Convert numbers to strings and recursively parse lists, tuples and sets.
 
         :param value_decoded:
         :return:
@@ -512,8 +522,9 @@ class TxDecoder(SafeTxDecoder):
         self, data: bytes, parameters: Sequence[dict[str, Any]]
     ) -> Sequence[dict[str, Any]]:
         """
-        Decode inner data for function parameters, in this case Multisend `data` and
-        `data` in Gnosis Safe `execTransaction`
+        Decode inner data for function parameters.
+
+        In this case Multisend `data` and `data` in Gnosis Safe `execTransaction`
 
         :param data:
         :param parameters:
@@ -542,9 +553,7 @@ class TxDecoder(SafeTxDecoder):
 
 
 class DbTxDecoder(TxDecoder):
-    """
-    Decode contracts from ABIs in database
-    """
+    """Decode contracts from ABIs in database."""
 
     cache_abis_by_address = TTLCache(maxsize=2048, ttl=60 * 5)  # 5 minutes of caching
     cache_contract_abi_selectors_with_functions_by_address = TTLCache(
@@ -554,7 +563,7 @@ class DbTxDecoder(TxDecoder):
     @cachedmethod(cache=operator.attrgetter("cache_abis_by_address"))
     def get_contract_abi(self, address: ChecksumAddress) -> list[ABIFunction] | None:
         """
-        Retrieves the ABI for the contract at the given address.
+        Retrieve the ABI for the contract at the given address.
 
         :param address: Contract address
         :return: List of ABI data if found, `None` otherwise.
@@ -567,6 +576,8 @@ class DbTxDecoder(TxDecoder):
 
     def has_contract_fallback_function(self, address: ChecksumAddress) -> bool:
         """
+        Check if the contract has a fallback function.
+
         :param address: Contract address
         :return: Fallback ABIFunction if found, `None` otherwise.
         """
@@ -584,17 +595,22 @@ class DbTxDecoder(TxDecoder):
         self, address: ChecksumAddress
     ) -> dict[bytes, ABIFunction] | None:
         """
+        Get the function selectors of the contract ABI.
+
         :param address: Contract address
         :return: Dictionary of function selects with ABIFunction if found, `None` otherwise
         """
         abi = self.get_contract_abi(address)
         if abi:
             return self._generate_selectors_with_abis_from_abi(abi)
+        return None
 
     def get_abi_function(
         self, data: bytes, address: ChecksumAddress | None = None
     ) -> ABIFunction | None:
         """
+        Get the ABI function for ``data``.
+
         :param data: transaction data
         :param address: contract address in case of ABI colliding
         :return: Abi function for data if it can be decoded, `None` if not found
@@ -615,6 +631,7 @@ class DbTxDecoder(TxDecoder):
                     # Otherwise we fall back to the general abi that matches the selector
                     return contract_selectors_with_abis[selector]
             return self.fn_selectors_with_abis[selector]
+        return None
 
     def get_supported_abis(self) -> Iterable[type[Contract]]:
         supported_abis = super().get_supported_abis()

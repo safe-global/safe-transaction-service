@@ -320,8 +320,10 @@ class Command(BaseCommand):
 
     def _setup_erc20_indexing(self) -> bool:
         """
-        Update ERC20/721 indexing status if `indexing block number` is less
-        than `Master copies` block deployments, as it sounds like a configuration error
+        Update the ERC20/721 indexing status if it is behind the master copies.
+
+        An `indexing block number` less than `Master copies` block deployments sounds
+        like a configuration error
 
         :return: `True` if updated, `False` otherwise
         """
@@ -356,7 +358,7 @@ class Command(BaseCommand):
             safe_singleton_contract_names
         ):
             if ethereum_client.is_contract(address):
-                safe_singleton_address, _ = SafeMasterCopy.objects.get_or_create(
+                SafeMasterCopy.objects.get_or_create(
                     address=address,
                     defaults={
                         "initial_block_number": 0,

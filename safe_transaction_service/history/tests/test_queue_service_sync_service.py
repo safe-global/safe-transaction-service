@@ -191,11 +191,15 @@ class TestQueueServiceSyncService(TestCase):
 
     def sync_without_events(self) -> int:
         """
+        Sync and check no event was published.
+
         :return: Number of events processed, after checking no event was published
         """
-        with mock.patch.object(QueueService, "send_events") as send_events_mock:
-            with self.captureOnCommitCallbacks(execute=True):
-                processed = self.sync_service.sync(time_limit_seconds=0.5)
+        with (
+            mock.patch.object(QueueService, "send_events") as send_events_mock,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            processed = self.sync_service.sync(time_limit_seconds=0.5)
         send_events_mock.assert_not_called()
         return processed
 
@@ -321,10 +325,7 @@ class TestQueueServiceSyncService(TestCase):
     def test_sync_multisig_transaction_does_not_link_confirmation_of_another_safe(
         self,
     ):
-        """
-        A confirmation stored before the transaction is not linked to it when it was
-        made on another Safe
-        """
+        """A confirmation stored before the transaction is not linked to it when it was made on another Safe."""
         tx_data = build_multisig_transaction_data(confirmations=[])
         other_safe_confirmation = MultisigConfirmationFactory(
             multisig_transaction=None,
@@ -338,10 +339,7 @@ class TestQueueServiceSyncService(TestCase):
         self.assertIsNone(other_safe_confirmation.multisig_transaction_id)
 
     def test_sync_multisig_transaction_replaces_confirmation_of_another_safe(self):
-        """
-        An unbound confirmation made on another Safe does not block the owner's
-        confirmation from the Queue Service
-        """
+        """An unbound confirmation made on another Safe does not block the owner's confirmation from the Queue Service."""
         owner = Account.create().address
         tx_data = build_multisig_transaction_data(
             confirmations=[build_confirmation_data(owner=owner)]
@@ -568,10 +566,7 @@ class TestQueueServiceSyncService(TestCase):
         self.assertEqual(safe_message.confirmations.count(), 1)
 
     def set_queue_service_delegates(self, *delegate_events: dict[str, Any]):
-        """
-        Current delegates in the Queue Service, built from the events that
-        created them
-        """
+        """Set the current delegates in the Queue Service, built from the events that created them."""
         self.queue_service_client.get_delegates.side_effect = (
             lambda delegate, delegator: [
                 {
@@ -876,6 +871,8 @@ class TestQueueServiceSyncService(TestCase):
 
     def queue_status(self) -> tuple[int, int]:
         """
+        Get the queue status.
+
         :return: Messages in the queue (ready and unacknowledged) and consumers
         """
         with self.connection.channel() as channel:
@@ -951,11 +948,13 @@ class TestQueueServiceSyncService(TestCase):
         )
         channels = self.open_channels()
 
-        with mock.patch.object(
-            MultisigConfirmation.objects, "bulk_create", side_effect=Timeout
+        with (
+            mock.patch.object(
+                MultisigConfirmation.objects, "bulk_create", side_effect=Timeout
+            ),
+            self.assertRaises(Timeout),
         ):
-            with self.assertRaises(Timeout):
-                self.sync_service.sync(time_limit_seconds=1)
+            self.sync_service.sync(time_limit_seconds=1)
         self.assertFalse(MultisigTransaction.objects.exists())
         self.assertEqual(self.queue_status(), (1, 0))
         self.assertEqual(self.open_channels(), channels)
@@ -998,11 +997,15 @@ class TestQueueServiceSyncService(TestCase):
         )
 
         # The broker is restarted while the run reads the empty queue
-        with mock.patch.object(
-            Queue, "get", side_effect=[None, ConnectionResetError("Connection reset")]
+        with (
+            mock.patch.object(
+                Queue,
+                "get",
+                side_effect=[None, ConnectionResetError("Connection reset")],
+            ),
+            self.assertLogs(LOGGER_NAME, level="WARNING") as logs,
         ):
-            with self.assertLogs(LOGGER_NAME, level="WARNING") as logs:
-                self.assertEqual(self.sync_service.sync(time_limit_seconds=5), 0)
+            self.assertEqual(self.sync_service.sync(time_limit_seconds=5), 0)
         self.assertIn("Cannot read events from the broker", logs.output[0])
         self.assertFalse(self.sync_service.queue_declared)
         self.assertFalse(MultisigTransaction.objects.exists())

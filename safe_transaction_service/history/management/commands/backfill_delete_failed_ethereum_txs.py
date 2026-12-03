@@ -71,6 +71,7 @@ class Command(BaseCommand):
                     )
                 )
                 time.sleep(delay)
+        return None
 
     def handle(self, *args, **options):
         days = options["days"]
@@ -112,7 +113,7 @@ class Command(BaseCommand):
                 tx_receipt = self._get_receipt_with_retry(
                     ethereum_client, ethereum_tx.tx_hash, retries, backoff
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 self.stdout.write(
                     self.style.ERROR(
                         f"Skipping {ethereum_tx.tx_hash} after {retries} failed attempts: {exc}"

@@ -131,13 +131,14 @@ class TestErc20EventsIndexer(EthereumTestCaseMixin, TestCase):
 
     def test_process_elements_reorged_block_is_flagged_not_confirmed(self):
         """
-        A reorg can move an already-indexed tx to a new block. The event then
-        references a block hash missing from database while the tx is still
-        stored under the stale block. Processing must fail so the range is
-        retried without marking the events as processed, but the stale block
-        must be left as not confirmed even though the storing transaction
-        rolls back, otherwise `check_reorgs_task` will never detect the reorg
-        and the indexer will retry the same range forever.
+        A reorg can move an already-indexed tx to a new block.
+
+        The event then references a block hash missing from database while the tx is
+        still stored under the stale block. Processing must fail so the range is retried
+        without marking the events as processed, but the stale block must be left as not
+        confirmed even though the storing transaction rolls back, otherwise
+        `check_reorgs_task` will never detect the reorg and the indexer will retry the
+        same range forever.
         """
         log_receipt = log_receipt_mock[0]
         ethereum_tx = EthereumTxFactory(
@@ -258,8 +259,9 @@ class TestErc20EventsIndexer(EthereumTestCaseMixin, TestCase):
 
     def test_update_monitored_addresses(self):
         """
-        An indexing run overtaken by another run keeps the higher block number
-        and logs a warning. Only a reorg makes the update fail.
+        An indexing run overtaken by another run keeps the higher block number and logs a warning.
+
+        Only a reorg makes the update fail.
         """
         logger_name = "safe_transaction_service.history.indexers.erc20_events_indexer"
         IndexingStatus.objects.set_erc20_721_indexing_status(1_000)

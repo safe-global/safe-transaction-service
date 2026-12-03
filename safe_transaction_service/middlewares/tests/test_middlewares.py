@@ -48,7 +48,7 @@ class TestMiddlewares(unittest.TestCase):
         self.assertEqual(response["Link"], '</prefix/openapi.json>; rel="service-desc"')
 
     def test_safe_request_id_middleware(self):
-        """The header is set while serving the request and cleared after"""
+        """The header is set while serving the request and cleared after."""
         get_response = MagicMock(side_effect=lambda request: get_safe_req_id())
         middleware = SafeRequestIdMiddleware(get_response)
         for header in (SAFE_REQ_ID_HEADER, "X-Safe-Req-Id"):
@@ -63,8 +63,10 @@ class TestMiddlewares(unittest.TestCase):
 class TestSafeRequestIdMiddlewareOrder(TestCase):
     def test_request_id_is_set_when_logging_middleware_logs(self):
         """
+        The "Http request" log line has the request id.
+
         LoggingMiddleware logs after the response, so SafeRequestIdMiddleware
-        must run before it for the "Http request" line to have the id
+        must run before it
         """
         seen_safe_req_ids = []
 

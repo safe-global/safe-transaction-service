@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
+from logging.config import dictConfig
+
 from celery import Celery
 from celery.signals import setup_logging, task_postrun
 
@@ -10,18 +12,17 @@ from safe_transaction_service.utils.database import (
 @setup_logging.connect
 def on_celery_setup_logging(**kwargs):
     """
-    Use Django logging instead of celery logger
+    Use Django logging instead of celery logger.
+
     :param kwargs:
     :return:
     """
-    from logging.config import dictConfig
-
-    from django.conf import settings
+    from django.conf import settings  # noqa: PLC0415
 
     # Patch all the code to use Celery logger (if not just logs inside tasks.py are displayed with the
     # task_id and task_name). This way every log will have the context information
     if not settings.CELERY_TASK_ALWAYS_EAGER:
-        for _, logger in settings.LOGGING["loggers"].items():
+        for logger in settings.LOGGING["loggers"].values():
             key = "handlers"
             if key in logger:
                 logger[key] = ["celery_console"]

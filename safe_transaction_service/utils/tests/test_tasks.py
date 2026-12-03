@@ -27,21 +27,24 @@ class TestTasks(TestCase):
     def test_only_one_running_task(self):
         celery_task = CeleryTask()
         celery_task.name = "Test Name"
-        with only_one_running_task(celery_task):
-            with self.assertRaises(LockError):
-                with only_one_running_task(celery_task):
-                    pass
+        with (
+            only_one_running_task(celery_task),
+            self.assertRaises(LockError),
+            only_one_running_task(celery_task),
+        ):
+            pass
 
-        with mock.patch.dict(WORKER_STOPPED, {True: True}):
-            with self.assertRaisesMessage(LockError, "Worker is stopping"):
-                with only_one_running_task(celery_task):
-                    pass
+        with (
+            mock.patch.dict(WORKER_STOPPED, {True: True}),
+            self.assertRaisesMessage(LockError, "Worker is stopping"),
+            only_one_running_task(celery_task),
+        ):
+            pass
 
     def test_only_one_running_task_removes_active_lock_on_error(self):
         celery_task = CeleryTask()
         celery_task.name = "Test Name"
-        with self.assertRaises(ValueError):
-            with only_one_running_task(celery_task):
-                self.assertEqual(len(ACTIVE_LOCKS), 1)
-                raise ValueError
+        with self.assertRaises(ValueError), only_one_running_task(celery_task):
+            self.assertEqual(len(ACTIVE_LOCKS), 1)
+            raise ValueError
         self.assertEqual(ACTIVE_LOCKS, set())

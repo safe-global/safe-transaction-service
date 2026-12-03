@@ -44,8 +44,6 @@ class InternalTxIndexerProvider:
 
     @classmethod
     def get_new_instance(cls) -> InternalTxIndexer:
-        from django.conf import settings
-
         if settings.ETH_INTERNAL_NO_FILTER:
             instance_class = InternalTxIndexerWithTraceBlock
         else:
@@ -193,7 +191,7 @@ class InternalTxIndexer(EthereumIndexer):
         to_block_number: int,
     ) -> OrderedDict[bytes, None]:
         """
-        Search for tx hashes with internal txs (in and out) of a `address`
+        Search for tx hashes with internal txs (in and out) of a `address`.
 
         :param addresses:
         :param from_block_number: Starting block number
@@ -252,7 +250,7 @@ class InternalTxIndexer(EthereumIndexer):
         self, tx_hashes: Sequence[str]
     ) -> Generator[InternalTxDecoded]:
         """
-        Retrieve relevant `InternalTxs` and if possible decode them to return `InternalTxsDecoded`
+        Retrieve relevant `InternalTxs` and if possible decode them to return `InternalTxsDecoded`.
 
         :return: A `InternalTxDecoded` generator to be more RAM friendly
         """
@@ -306,11 +304,10 @@ class InternalTxIndexer(EthereumIndexer):
         try:
             gevent.joinall(jobs, raise_error=True)
         except OSError:
-            logger.error(
+            logger.exception(
                 "Problem calling `trace_transactions` with %d txs. "
                 "Try lowering ETH_INTERNAL_TRACE_TXS_BATCH_SIZE",
                 len(tx_hashes),
-                exc_info=True,
             )
             raise
         finally:
@@ -348,6 +345,8 @@ class InternalTxIndexer(EthereumIndexer):
         self, tx_hash_with_traces: OrderedDict[bytes, FilterTrace | None]
     ) -> list[HexBytes]:
         """
+        Store the traces of the txs.
+
         :param tx_hash_with_traces:
         :return: Inserted `InternalTx` objects
         """
@@ -474,6 +473,8 @@ class InternalTxIndexer(EthereumIndexer):
     @staticmethod
     def _get_master_copy_addresses() -> set[ChecksumAddress]:
         """
+        Get the monitored Safe master copy addresses.
+
         :return: The monitored Safe master-copy (singleton) addresses. A Safe proxy is
             identified in a tx by delegatecalling one of these.
         """
@@ -484,8 +485,10 @@ class InternalTxIndexer(EthereumIndexer):
         traces: list[FilterTrace] | None, master_copies: set[ChecksumAddress]
     ) -> set[ChecksumAddress]:
         """
-        Derive the Safe proxy addresses active in a tx: the `from` of any non-errored
-        ``DELEGATE_CALL`` whose `to` is a monitored master copy.
+        Derive the Safe proxy addresses active in a tx.
+
+        They are the `from` of any non-errored ``DELEGATE_CALL`` whose `to` is a
+        monitored master copy.
 
         :param traces: Full (pre-filter) trace list for the tx, or ``None``
         :param master_copies: Monitored master-copy addresses
@@ -501,9 +504,8 @@ class InternalTxIndexer(EthereumIndexer):
                 == EthereumTxCallType.DELEGATE_CALL
                 and not trace.get("error")
                 and action.get("to") in master_copies
-            ):
-                if safe_proxy := action.get("from"):
-                    safe_proxies.add(safe_proxy)
+            ) and (safe_proxy := action.get("from")):
+                safe_proxies.add(safe_proxy)
         return safe_proxies
 
     @staticmethod
@@ -532,16 +534,11 @@ class InternalTxIndexer(EthereumIndexer):
             return True
         if call_type == EthereumTxCallType.CALL and value and value > 0:
             return True
-        if tx_type == InternalTxType.CREATE or contract_address:
-            return True
-
-        return False
+        return bool(tx_type == InternalTxType.CREATE or contract_address)
 
 
 class InternalTxIndexerWithTraceBlock(InternalTxIndexer):
-    """
-    Indexer for nodes not supporting `trace_filter`, so it will always use `trace_block`
-    """
+    """Indexer for nodes not supporting `trace_filter`, so it will always use `trace_block`."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -550,7 +547,9 @@ class InternalTxIndexerWithTraceBlock(InternalTxIndexer):
         self, current_block_number: int
     ) -> set[ChecksumAddress]:
         """
-        Return every address. As we are using `trace_block` every master copy should be processed together
+        Return every address.
+
+        As we are using `trace_block` every master copy should be processed together
 
         :param current_block_number:
         :return:

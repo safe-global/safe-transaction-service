@@ -46,6 +46,7 @@ This repository includes multiple indexers under `safe_transaction_service/histo
 ## Dependency Management
 - Dependencies are declared in `pyproject.toml` (`[project] dependencies` for production, `[dependency-groups] dev` for everything else — test and dev tools are a single group).
 - Ruff is not a dependency: its version comes from the `ruff-pre-commit` rev in `.pre-commit-config.yaml`. Run it with `pre-commit run ruff-check --all-files` and `pre-commit run ruff-format --all-files`.
+- Ruff runs its default rules plus the `extend-select` list in `pyproject.toml`. The default set depends on the ruff version pinned in `.pre-commit-config.yaml`, so a ruff bump can enable new rules. Keep intentional code with `# noqa: <rule>` on the line. For a whole file or folder use a `per-file-ignores` entry, and for a rule that does not fit the repo an `ignore` entry, each with the reason. Do not change behavior (for example a log level) only to satisfy a rule.
 - `uv.lock` is the source of pinned truth and must be committed. Always run `uv lock` after editing `pyproject.toml`, then commit both files together.
 - All `uv sync` calls use `--frozen`. CI is the canonical way to update dependencies; never bypass the lockfile locally.
 - `[tool.uv] exclude-newer = "7 days"` rejects packages published less than 7 days ago. If `uv lock` fails due to a recently released pin, revert it to the previous version and re-pin after 7 days.
@@ -54,7 +55,9 @@ This repository includes multiple indexers under `safe_transaction_service/histo
 - `ddtrace` is a locked dependency. A truthy `DD_APM_ENABLED` (`true`, `1`, `yes`, ...) starts every process with `ddtrace-run`, default off. It is read by `docker/web/datadog_tracer.sh`, not by Django settings. See README "Datadog APM".
 
 ## Docs
-- Use reST for annotating Python functions.
+- Docstrings are optional. Add one when the name and the type hints don't say enough: side effects, raised errors, or a non-obvious return value.
+- Docstrings use reST fields (`:param x:`, `:return:`, `:raises X:`). Ruff checks the format with the `D` rules and the `numpy` convention: a one-line summary that ends with a period (imperative mood for functions), then a blank line, then the rest. It does not report missing docstrings (`D1`).
+- DRF view docstrings and `SerializerMethodField` getter docstrings are rendered in the OpenAPI schema, so API clients read them.
 
 ## Testing
 - Virtualenv is managed by uv at `.venv`. Activate with `source .venv/bin/activate` or prefix commands with `uv run`.

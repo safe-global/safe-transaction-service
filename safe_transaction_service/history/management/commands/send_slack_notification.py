@@ -34,7 +34,7 @@ class Command(BaseCommand):
                         )
                     )
                 else:
-                    raise RequestException()
+                    raise RequestException
             except RequestException as e:
                 self.stdout.write(
                     self.style.ERROR(

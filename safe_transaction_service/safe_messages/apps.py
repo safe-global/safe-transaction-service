@@ -7,4 +7,4 @@ class SafeMessagesConfig(AppConfig):
     verbose_name = "Safe Messages app"
 
     def ready(self):
-        from . import signals  # noqa
+        from . import signals  # noqa: F401, PLC0415

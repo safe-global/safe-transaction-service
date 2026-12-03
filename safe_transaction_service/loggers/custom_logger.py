@@ -66,9 +66,7 @@ class JsonLog:
     dd: dict[str, str] | None = None
 
     def _remove_null_values_from_log(self, json_log: dict):
-        """
-        Delete keys with the value ``None`` in a dictionary, recursively.
-        """
+        """Delete keys with the value ``None`` in a dictionary, recursively."""
         for key, value in list(json_log.items()):
             if value is None:
                 del json_log[key]
@@ -87,9 +85,7 @@ def get_milliseconds_now():
 def http_request_log(
     request, timestamp: int | None = None, log_data: bool = False
 ) -> HttpRequestLog:
-    """
-    Generate httpRequestLog from provided request
-    """
+    """Generate httpRequestLog from provided request."""
     route = request.resolver_match.route if request.resolver_match else request.path
     return HttpRequestLog(
         url=str(route),
@@ -107,6 +103,7 @@ DATADOG_TRACE_FIELDS = ("trace_id", "span_id", *DATADOG_SERVICE_FIELDS)
 def get_datadog_trace_fields(record: logging.LogRecord) -> dict[str, str] | None:
     """
     Return the dd.* attributes ddtrace adds to the record, or None without ddtrace.
+
     Outside a span ddtrace sets trace_id and span_id to "0", so they are left out.
     Empty values are left out too, and None is returned when all are empty.
     ddtrace sets version and env to "" when DD_VERSION and DD_ENV are not set.
@@ -128,7 +125,8 @@ def get_datadog_trace_fields(record: logging.LogRecord) -> dict[str, str] | None
 
 class SafeJsonFormatter(logging.Formatter):
     """
-    Json formatter with following schema
+    Json formatter with following schema.
+
     {
         level: str,
         timestamp: Datetime,
@@ -139,10 +137,7 @@ class SafeJsonFormatter(logging.Formatter):
     """
 
     def format(self, record) -> str:
-        """
-        Format logging record as json string.
-        """
-
+        """Format logging record as json string."""
         if record.levelno >= logging.ERROR or record.exc_info:
             exception_info: str | None = None
             # Check if the error contains exception data
@@ -203,7 +198,9 @@ class PatchedCeleryFormatter(SafeJsonFormatter):  # pragma: no cover
 
 class IgnoreSucceededNone(logging.Filter):
     """
-    Ignore Celery messages like:
+    Ignore Celery messages for tasks that return ``None``.
+
+    For example:
     ```
         Task safe_transaction_service.history.tasks.index_internal_txs_task[89ad3c46-aeb3-48a1-bd6f-2f3684323ca8]
         succeeded in 1.0970600529108196s: None
@@ -218,7 +215,9 @@ class IgnoreSucceededNone(logging.Filter):
 
 class PatchedCeleryFormatterOriginal(TaskFormatter):  # pragma: no cover
     """
-    Patched to work as an standard logging formatter. Basic version
+    Patched to work as an standard logging formatter.
+
+    Basic version
     """
 
     def __init__(self, fmt=None, datefmt=None, style="%"):

@@ -4,7 +4,9 @@ import logging
 from collections import OrderedDict
 from collections.abc import Collection
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Min, QuerySet
 
@@ -30,12 +32,15 @@ from ..models import (
 )
 from ..models import IndexingStatus as IndexingStatusDb
 
+if TYPE_CHECKING:
+    from ..indexers.ethereum_indexer import EthereumIndexer
+
 logger = logging.getLogger(__name__)
 
 
 def _raw_delete(queryset: QuerySet) -> int:
     """
-    Delete the rows of the queryset without Django signals or cascades
+    Delete the rows of the queryset without Django signals or cascades.
 
     :return: Number of deleted rows
     """
@@ -82,8 +87,6 @@ class BlockNotFoundException(IndexingException):
 class IndexServiceProvider:
     def __new__(cls):
         if not hasattr(cls, "instance"):
-            from django.conf import settings
-
             cls.instance = IndexService(
                 get_auto_ethereum_client(),
                 settings.ETH_REORG_BLOCKS,
@@ -120,7 +123,7 @@ class IndexService:
         self.eth_reindex_max_retries = eth_reindex_max_retries
 
         # Prevent circular import
-        from ..indexers.tx_processor import SafeTxProcessor, SafeTxProcessorProvider
+        from ..indexers.tx_processor import SafeTxProcessor, SafeTxProcessorProvider  # noqa: PLC0415
 
         self.tx_processor: SafeTxProcessor = SafeTxProcessorProvider()
 
@@ -208,9 +211,10 @@ class IndexService:
 
     def is_service_synced(self) -> bool:
         """
+        Check if the service is synced.
+
         :return: `True` if master copies and ERC20/721 are synced, `False` otherwise
         """
-
         try:
             current_block_number = self.ethereum_client.current_block_number
         except OSError, ValueError:
@@ -269,6 +273,8 @@ class IndexService:
         self, tx_hashes: Collection[str | bytes]
     ) -> list[EthereumTx]:
         """
+        Create or update the ethereum txs of the hashes.
+
         :param tx_hashes:
         :return: List of EthereumTx in the same order that `tx_hashes` were provided
         """
@@ -308,14 +314,15 @@ class IndexService:
         block_hashes = set()
         block_hash_per_tx = []
         ethereum_txs_to_insert = []
-        for tx_hash, tx_receipt, tx in zip(
+        for tx_hash, fetched_tx_receipt, fetched_tx in zip(
             tx_hashes_not_in_db,
             receipts_greenlet.value,
             txs_greenlet.value,
             strict=False,
         ):
-            tx_receipt = tx_receipt or self.ethereum_client.get_transaction_receipt(
-                tx_hash
+            tx_receipt = (
+                fetched_tx_receipt
+                or self.ethereum_client.get_transaction_receipt(tx_hash)
             )  # Retry fetching if failed
             if not tx_receipt:
                 raise TransactionNotFoundException(
@@ -327,7 +334,7 @@ class IndexService:
                     f"tx-hash={to_0x_hex_str(HexBytes(tx_hash))}"
                 )
 
-            tx = tx or self.ethereum_client.get_transaction(
+            tx = fetched_tx or self.ethereum_client.get_transaction(
                 tx_hash
             )  # Retry fetching if failed
             if not tx:
@@ -379,7 +386,9 @@ class IndexService:
     @transaction.atomic
     def _reprocess(self, addresses: list[str]):
         """
-        Trigger processing of traces again. If addresses is empty, everything is reprocessed
+        Trigger processing of traces again.
+
+        If addresses is empty, everything is reprocessed
 
         :param addresses:
         :return:
@@ -425,11 +434,13 @@ class IndexService:
         self, address: ChecksumAddress, timestamp: datetime.datetime
     ) -> None:
         """
-        Remove the execution data of the multisig transactions of a Safe executed
-        on or after `timestamp`, so processing the Safe again builds them with the
-        right nonce and `safe_tx_hash`. On chains indexed with traces the nonce of an
-        execution comes from the Safe status, so it depends on the processing order.
-        Processing uses `get_or_create`, so it never fixes rows built in a wrong order.
+        Remove the execution data of the multisig transactions of a Safe.
+
+        Only the transactions executed on or after `timestamp` are reset, so
+        processing the Safe again builds them with the right nonce and `safe_tx_hash`.
+        On chains indexed with traces the nonce of an execution comes from the Safe
+        status, so it depends on the processing order. Processing uses
+        `get_or_create`, so it never fixes rows built in a wrong order.
 
         Transactions created by the indexer are deleted. Transactions proposed by
         users are unlinked from their ethereum tx. Rows are changed without Django
@@ -500,17 +511,18 @@ class IndexService:
         self, address: ChecksumAddress, internal_tx: InternalTx
     ) -> None:
         """
-        Fix a Safe that has transactions out of order (not processed transactions
-        in between processed ones, usually due a reindex), by marking
-        them as not processed from the `internal_tx` where the issue was detected.
-        Statuses and executed multisig transactions from that point are reset, as
-        they depend on the processing order.
+        Fix a Safe that has transactions out of order.
+
+        Out of order means not processed transactions in between processed ones,
+        usually due a reindex. They are marked as not processed from the
+        `internal_tx` where the issue was detected. Statuses and executed multisig
+        transactions from that point are reset, as they depend on the processing
+        order.
 
         :param address: Safe to fix
         :param internal_tx: Only reprocess transactions from `internal_tx` and newer
         :return:
         """
-
         timestamp = internal_tx.timestamp
         tx_hash_hex = to_0x_hex_str(HexBytes(internal_tx.ethereum_tx_id))
         logger.info(
@@ -544,7 +556,7 @@ class IndexService:
 
     def process_all_decoded_txs(self) -> int:
         """
-        Process all the pending `InternalTxDecoded` for every Safe
+        Process all the pending `InternalTxDecoded` for every Safe.
 
         :return: Number of `InternalTxDecoded` processed
         """
@@ -607,12 +619,11 @@ class IndexService:
 
     def process_decoded_txs_for_safe(self, safe_address: ChecksumAddress) -> int:
         """
-        Process all the pending `InternalTxDecoded` for a Safe
+        Process all the pending `InternalTxDecoded` for a Safe.
 
         :param safe_address:
         :return: Number of `InternalTxDecoded` processed
         """
-
         # Check if a new decoded tx appeared before other already processed (due to a reindex)
         if self.processing_enable_out_of_order_check:
             logger.debug("[%s] Checking for out of order transactions", safe_address)
@@ -659,6 +670,8 @@ class IndexService:
 
     def reprocess_addresses(self, addresses: list[ChecksumAddress]):
         """
+        Reprocess the Safes.
+
         Given a list of safe addresses it will delete all `SafeStatus`, conflicting `MultisigTxs` and will mark
         every `InternalTxDecoded` not processed to be processed again
 
@@ -675,13 +688,15 @@ class IndexService:
 
     def _reindex(
         self,
-        indexer: "EthereumIndexer",  # noqa F821
+        indexer: EthereumIndexer,
         from_block_number: int,
         to_block_number: int | None = None,
         block_process_limit: int | None = None,
         addresses: Collection[ChecksumAddress] | None = None,
     ) -> int:
         """
+        Reindex a block range with the indexer.
+
         :param indexer: A new instance must be provider, providing the singleton one can break indexing
         :param from_block_number:
         :param to_block_number:
@@ -691,7 +706,7 @@ class IndexService:
         :param addresses:
         :return: Number of reindexed elements
         """
-        from ..indexers import FindRelevantElementsException
+        from ..indexers import FindRelevantElementsException  # noqa: PLC0415
 
         assert (not to_block_number) or to_block_number > from_block_number
 
@@ -791,8 +806,9 @@ class IndexService:
         addresses: Collection[ChecksumAddress] | None = None,
     ) -> int:
         """
-        Reindex master copies in parallel with the current running indexer, so service will have no missing txs
-        while reindexing
+        Reindex master copies in parallel with the current running indexer.
+
+        This way service will have no missing txs while reindexing
 
         :param from_block_number: Block number to start indexing from
         :param to_block_number: Block number to stop indexing on
@@ -801,9 +817,8 @@ class IndexService:
         :param addresses: Master Copy or Safes(for L2 event processing) addresses. If not provided,
             all master copies will be used
         """
-
         # TODO Refactor EthereumIndexer to fix circular imports
-        from ..indexers import InternalTxIndexerProvider, SafeEventsIndexerProvider
+        from ..indexers import InternalTxIndexerProvider, SafeEventsIndexerProvider  # noqa: PLC0415
 
         indexer = (
             SafeEventsIndexerProvider.get_new_instance()
@@ -827,8 +842,9 @@ class IndexService:
         addresses: Collection[ChecksumAddress] | None = None,
     ) -> int:
         """
-        Reindex erc20/721 events parallel with the current running indexer, so service will have no missing
-        events while reindexing
+        Reindex erc20/721 events in parallel with the current running indexer.
+
+        This way service will have no missing events while reindexing
 
         :param from_block_number: Block number to start indexing from
         :param to_block_number: Block number to stop indexing on
@@ -838,7 +854,7 @@ class IndexService:
         """
         assert (not to_block_number) or to_block_number > from_block_number
 
-        from ..indexers import Erc20EventsIndexerProvider
+        from ..indexers import Erc20EventsIndexerProvider  # noqa: PLC0415
 
         indexer = Erc20EventsIndexerProvider.get_new_instance()
         return self._reindex(

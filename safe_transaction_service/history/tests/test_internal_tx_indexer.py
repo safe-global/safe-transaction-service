@@ -146,7 +146,7 @@ class TestInternalTxIndexer(TestCase):
 
     def return_sorted_blocks(self, hashes: HexStr):
         """
-        Mock function helper
+        Mock function helper.
 
         :param hashes:
         :return:
@@ -425,10 +425,7 @@ class TestInternalTxIndexer(TestCase):
         self.assertEqual(results, [True, True])
 
     def test_element_already_processed_checker(self):
-        """
-        Test not reprocessing of processed events
-        """
-
+        """Test not reprocessing of processed events."""
         # Transform mock to dictionary tx_hash -> traces
         tx_hash_with_traces = {}
         for trace_transaction_result in trace_transactions_result:

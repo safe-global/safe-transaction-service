@@ -16,9 +16,10 @@ from safe_transaction_service.utils.views.mixins import BannedSafeMixin
 
 class SafeAutoSchema(AutoSchema):
     """
-    Service-wide schema customizations. Documents the HTTP 451 response on
-    every view guarded by ``BannedSafeMixin``, so the OpenAPI schema always
-    matches the behavior without documenting it on each view
+    Service-wide schema customizations.
+
+    Documents the HTTP 451 response on every view guarded by ``BannedSafeMixin``, so the
+    OpenAPI schema always matches the behavior without documenting it on each view
     """
 
     def _get_response_bodies(self, direction="response"):
@@ -33,8 +34,10 @@ class SafeAutoSchema(AutoSchema):
 
 def optional_bearer_auth_hook(result, generator, request, public):
     """
-    Make the Safe API key optional on every operation. drf-spectacular gives each
-    public operation `security: [{}]`, which would override the root `security`
+    Make the Safe API key optional on every operation.
+
+    drf-spectacular gives each public operation `security: [{}]`, which would
+    override the root `security`.
     """
     for path_item in result["paths"].values():
         for operation in path_item.values():
@@ -52,16 +55,13 @@ class IgnoreVersionSchemaGenerator(SchemaGenerator):
         it adds that prefix to all paths in the schema, and publishes
         ``SCHEMA_SERVER_URL`` as the server for these paths.
 
-        Args:
-            request (HttpRequest, optional): The incoming request.
-            public (bool, optional): Whether to generate a public schema.
-
-        Returns:
-            dict: The generated OpenAPI schema with updated paths if a prefix is found.
+        :param request: The incoming request.
+        :param public: Whether to generate a public schema.
+        :return: The generated OpenAPI schema with updated paths if a prefix is found.
         """
         schema = super().get_schema(request=request, public=public)
         prefix = request.META.get("HTTP_X_FORWARDED_PREFIX", "")
-        logging.info(f"prefix: {prefix}")
+        logging.info("prefix: %s", prefix)  # noqa: LOG015
 
         if prefix:
             new_paths = {}
@@ -131,18 +131,18 @@ class IgnoreVersionSchemaGenerator(SchemaGenerator):
                 continue
 
             if spectacular_settings.SCHEMA_PATH_PREFIX_TRIM:
-                path = re.sub(
+                path = re.sub(  # noqa: PLW2901
                     pattern=path_prefix, repl="", string=path, flags=re.IGNORECASE
                 )
 
             if spectacular_settings.SCHEMA_PATH_PREFIX_INSERT:
-                path = spectacular_settings.SCHEMA_PATH_PREFIX_INSERT + path
+                path = spectacular_settings.SCHEMA_PATH_PREFIX_INSERT + path  # noqa: PLW2901
 
             if not path.startswith("/"):
-                path = "/" + path
+                path = "/" + path  # noqa: PLW2901
 
             if spectacular_settings.CAMELIZE_NAMES:
-                path, operation = camelize_operation(path, operation)
+                path, operation = camelize_operation(path, operation)  # noqa: PLW2901
 
             result.setdefault(path, {})
             result[path][method.lower()] = operation

@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-# flake8: noqa E501
 import json
 
 gnosis_safe_allowance_module_abi = json.loads(

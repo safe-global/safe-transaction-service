@@ -18,7 +18,7 @@ class TemporarySignatureHelper:
         cls, totp_tx: int = 3600, totp_t0: int = 0, previous: bool = False
     ) -> int:
         """
-        https://en.wikipedia.org/wiki/Time-based_One-time_Password_algorithm
+        https://en.wikipedia.org/wiki/Time-based_One-time_Password_algorithm.
 
         :param totp_tx: the Unix time from which to start counting time steps (default is 0)
         :param totp_t0: an interval which will be used to calculate the value of the
@@ -42,7 +42,7 @@ class DeleteMultisigTxSignatureHelper(TemporarySignatureHelper):
         previous_totp: bool = False,
     ) -> Hash32:
         """
-        Builds a EIP712 object and calculates its hash
+        Build a EIP712 object and calculate its hash.
 
         :param safe_address:
         :param safe_tx_hash:
@@ -90,7 +90,7 @@ class DelegateSignatureHelperV2(TemporarySignatureHelper):
         previous_totp: bool = False,
     ) -> tuple[Hash32, bytes]:
         """
-        Builds a EIP712 object and calculates its hash
+        Build a EIP712 object and calculate its hash.
 
         :param delegate_address:
         :param chain_id:
@@ -137,8 +137,7 @@ def build_transfer_unique_id(
     trace_address: str | None = None,
 ) -> str:
     """
-    Build the unique transfer id shared by the API and the queue events, so the format
-    is defined in a single place.
+    Build the unique transfer id shared by the API and the queue events, so the format is defined in a single place.
 
     Token transfers (ERC20/ERC721) are identified as ``e`` + transaction_hash + log_index.
     Ether transfers (internal txs) are identified as ``i`` + transaction_hash + trace_address.
@@ -162,7 +161,7 @@ def build_transfer_unique_id(
 
 def is_valid_unique_transfer_id(unique_transfer_id: str) -> bool:
     """
-    Check if transfer_id starts with 'e' or 'i' followed by keccak256 and ended by digits or digits separated by commas
+    Check if transfer_id starts with 'e' or 'i' followed by keccak256 and ended by digits or digits separated by commas.
 
     :param unique_transfer_id:
     :return: ``True`` for a valid ``unique_transfer_id``, ``False`` otherwise
@@ -178,7 +177,7 @@ def is_valid_unique_transfer_id(unique_transfer_id: str) -> bool:
 
 def add_tokens_to_transfers(transfers: TransferDict) -> TransferDict:
     """
-    Add tokens to transfer if is a token transfer
+    Add tokens to transfer if is a token transfer.
 
     :param transfers:
     :return: transfers with tokens
@@ -203,6 +202,8 @@ def add_tokens_to_transfers(transfers: TransferDict) -> TransferDict:
 
 class DelegateSignatureHelper(TemporarySignatureHelper):
     """
+    Delegate signature helper.
+
     .. deprecated:: 4.38.0
        Deprecated in favour of DelegateSignatureHelperV2
     """

@@ -49,9 +49,10 @@ def is_public_ip_address(address: IPv4Address | IPv6Address) -> bool:
 
 class PublicAddressHTTPSConnection(HTTPSConnection):
     """
-    Connects only to addresses that passed the check. Resolving the host again
-    to connect would let a DNS answer that changes after the check (DNS
-    rebinding) reach an internal address.
+    Connects only to addresses that passed the check.
+
+    Resolving the host again to connect would let a DNS answer that changes after the
+    check (DNS rebinding) reach an internal address.
     """
 
     def _resolve_public_ip_addresses(self) -> list[IPv4Address | IPv6Address]:
@@ -125,9 +126,10 @@ class PublicAddressHTTPSAdapter(HTTPAdapter):
 
 class TrustedURLPrefixHTTPAdapter(HTTPAdapter):
     """
-    Sends requests without the address check. Rejects ``..`` path segments,
-    also percent encoded, as the server could resolve them to a path outside
-    the trusted url prefix.
+    Sends requests without the address check.
+
+    Rejects ``..`` path segments, also percent encoded, as the server could resolve them
+    to a path outside the trusted url prefix.
     """
 
     def send(self, request, *args, **kwargs):
@@ -142,6 +144,8 @@ def build_public_https_session(
     max_redirects: int, trusted_url_prefixes: Sequence[str] = ()
 ) -> requests.Session:
     """
+    Build a session that only connects to public https addresses.
+
     :param max_redirects: every redirect target goes through the same checks
     :param trusted_url_prefixes: urls like ``http://ipfs:8080/ipfs/``. Urls
         under them skip the checks, so they can use ``http`` and non public

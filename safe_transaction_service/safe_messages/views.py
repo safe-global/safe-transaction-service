@@ -26,9 +26,7 @@ class DisableCamelCaseForMessageRenderer(CamelCaseJSONRenderer):
 
 
 class SafeMessageView(RetrieveAPIView):
-    """
-    Returns detailed information on a message associated with a given message hash
-    """
+    """Returns detailed information on a message associated with a given message hash."""
 
     lookup_url_kwarg = "message_hash"
     queryset = SafeMessage.objects.prefetch_related("confirmations")
@@ -55,7 +53,7 @@ class SafeMessageSignatureView(CreateAPIView):
     )
     def post(self, request, *args, **kwargs):
         """
-        Adds the signature of a message given its message hash
+        Add the signature of a message given its message hash.
 
         Note: Safe must be v1.4.1 for EIP-1271 signatures to work.
         """
@@ -93,15 +91,14 @@ class SafeMessagesView(BannedSafeMixin, ListCreateAPIView):
             return serializers.SafeMessageResponseSerializer
         elif self.request.method == "POST":
             return serializers.SafeMessageSerializer
+        return None
 
     @extend_schema(
         tags=["messages"],
         responses={200: serializers.SafeMessageResponseSerializer},
     )
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns the list of messages for a given Safe account
-        """
+        """Return the list of messages for a given Safe account."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -120,7 +117,8 @@ class SafeMessagesView(BannedSafeMixin, ListCreateAPIView):
     )
     def post(self, request, address, *args, **kwargs):
         """
-        Adds a new message for a given Safe account.
+        Add a new message for a given Safe account.
+
         Message can be:
         - A ``string``, so ``EIP191`` will be used to get the hash.
         - An ``EIP712`` ``object``.

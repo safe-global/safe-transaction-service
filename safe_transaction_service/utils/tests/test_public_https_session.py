@@ -122,9 +122,8 @@ class TestPublicHttpsSession(SimpleTestCase):
             f"https://127.0.0.1:{port}/",
             f"https://localhost:{port}/",
         ):
-            with self.subTest(url=url):
-                with self.assertRaises(NonPublicAddressError):
-                    self.session.get(url, timeout=5)
+            with self.subTest(url=url), self.assertRaises(NonPublicAddressError):
+                self.session.get(url, timeout=5)
         self.assert_no_connection_received(listening_socket)
 
     def test_ipv6_loopback_is_not_reached(self):
@@ -145,9 +144,8 @@ class TestPublicHttpsSession(SimpleTestCase):
             "https://169.254.169.254/latest/meta-data/",
             "https://[fd00:ec2::254]/latest/meta-data/",
         ):
-            with self.subTest(url=url):
-                with self.assertRaises(NonPublicAddressError):
-                    self.session.get(url, timeout=5)
+            with self.subTest(url=url), self.assertRaises(NonPublicAddressError):
+                self.session.get(url, timeout=5)
         create_connection_mock.assert_not_called()
 
     def test_hostname_with_any_non_public_address_is_rejected(self):
@@ -196,8 +194,9 @@ class TestPublicHttpsSession(SimpleTestCase):
 
     def start_redirect_server(self, redirect_location: str) -> int:
         """
-        Starts an https server on loopback that redirects every request, makes
-        the session trust its certificate and allows loopback for the test so
+        Start an https server on loopback that redirects every request.
+
+        It makes the session trust its certificate and allows loopback for the test so
         the server can be reached.
         """
         certificate_authority = trustme.CA()
@@ -267,14 +266,14 @@ class TestPublicHttpsSession(SimpleTestCase):
 
     def test_proxies_are_rejected(self):
         """Proxies would skip the check, from env vars they are ignored and per request they fail."""
-        with mock.patch.dict(
-            "os.environ",
-            {"HTTPS_PROXY": "http://93.184.215.14:3128", "NO_PROXY": ""},
+        with (
+            mock.patch.dict(
+                "os.environ",
+                {"HTTPS_PROXY": "http://93.184.215.14:3128", "NO_PROXY": ""},
+            ),
+            self.assertRaisesMessage(NonPublicAddressError, "resolves to 127.0.0.1"),
         ):
-            with self.assertRaisesMessage(
-                NonPublicAddressError, "resolves to 127.0.0.1"
-            ):
-                self.session.get("https://127.0.0.1:1/", timeout=5)
+            self.session.get("https://127.0.0.1:1/", timeout=5)
 
         with self.assertRaisesMessage(NonPublicAddressError, "Proxy"):
             self.session.get(
@@ -326,9 +325,8 @@ class TestPublicHttpsSession(SimpleTestCase):
             ),
             ("https://127.0.0.1:8080/ipfs/Qm", NonPublicAddressError),
         ):
-            with self.subTest(url=url):
-                with self.assertRaises(expected_exception):
-                    session.get(url, timeout=5)
+            with self.subTest(url=url), self.assertRaises(expected_exception):
+                session.get(url, timeout=5)
         create_connection_mock.assert_not_called()
 
     def test_redirect_from_trusted_url_prefix_is_checked(self):

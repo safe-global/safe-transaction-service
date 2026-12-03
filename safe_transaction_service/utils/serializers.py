@@ -11,6 +11,8 @@ from web3.exceptions import Web3Exception
 
 def get_safe_owners(safe_address: ChecksumAddress) -> list[ChecksumAddress]:
     """
+    Get the current owners of a Safe.
+
     :param safe_address:
     :return: Current owners for a Safe
     :raises: ValidationError
@@ -31,9 +33,7 @@ def get_safe_owners(safe_address: ChecksumAddress) -> list[ChecksumAddress]:
 
 
 class EpochDateTimeField(DateTimeField):
-    """
-    Custom DateTimeField that accepts an integer epoch and converts it to a datetime.
-    """
+    """Custom DateTimeField that accepts an integer epoch and converts it to a datetime."""
 
     def to_representation(self, value):
         if isinstance(value, int):

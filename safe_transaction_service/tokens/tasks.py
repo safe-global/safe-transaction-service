@@ -27,9 +27,7 @@ TASK_TIME_LIMIT = 60  # 1 minute
 
 @dataclass
 class EthValueWithTimestamp:
-    """
-    Contains ethereum value for a token and the timestamp on when it was calculated
-    """
+    """Contains ethereum value for a token and the timestamp on when it was calculated."""
 
     eth_value: float
     timestamp: datetime
@@ -48,7 +46,7 @@ class EthValueWithTimestamp:
 @task_timeout(timeout_seconds=TASK_TIME_LIMIT)
 def fix_pool_tokens_task() -> int | None:
     """
-    Fix names for generic pool tokens, like Balancer or Uniswap
+    Fix names for generic pool tokens, like Balancer or Uniswap.
 
     :return: Number of pool token names updated
     """
@@ -57,6 +55,7 @@ def fix_pool_tokens_task() -> int | None:
         if number:
             logger.info("%d pool token names were fixed", number)
         return number
+    return None
 
 
 def _parse_token_address_from_token_list(
@@ -78,6 +77,8 @@ def _parse_token_address_from_token_list(
 @app.shared_task()
 def update_token_info_from_token_list_task() -> int:
     """
+    Update the token info from the token lists.
+
     If there's at least one valid token list with at least 1 token, every token in the DB is marked as
     `not trusted` and then every token on the list is marked as `trusted`. Tokens with `trusted_admin` are
     excluded from that reset, so manual curation is not wiped by this task.

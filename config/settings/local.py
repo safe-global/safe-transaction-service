@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-from .base import *  # noqa
-from .base import env
+from .base import *
 from .base import (
-    REDIS_URL,
     REDIS_CONNECTION_TIMEOUT_SECONDS,
-    REDIS_TIMEOUT_SECONDS,
     REDIS_POOL_MAX_CONNECTIONS,
+    REDIS_TIMEOUT_SECONDS,
+    REDIS_URL,
+    env,
 )
-
 
 # GENERAL
 # ------------------------------------------------------------------------------
@@ -55,10 +54,10 @@ DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
 # django-debug-toolbar
 # ------------------------------------------------------------------------------
 # https://django-debug-toolbar.readthedocs.io/en/latest/installation.html#prerequisites
-INSTALLED_APPS += ["debug_toolbar"]  # noqa F405
+INSTALLED_APPS += ["debug_toolbar"]
 
 # https://django-debug-toolbar.readthedocs.io/en/latest/installation.html#middleware
-MIDDLEWARE += [  # noqa F405
+MIDDLEWARE += [
     "debug_toolbar.middleware.DebugToolbarMiddleware",
     "debug_toolbar_force.middleware.ForceDebugToolbarMiddleware",
 ]

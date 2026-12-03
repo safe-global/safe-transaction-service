@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-"""
-With these settings, tests run faster.
-"""
+"""With these settings, tests run faster."""
 
-from .base import *  # noqa
+from .base import *
 from .base import env
 
 # GENERAL
@@ -45,8 +43,8 @@ ETHEREUM_TEST_PRIVATE_KEY = (
 ETH_REORG_BLOCKS = 1
 
 # Fix error with `task_id` when running celery in eager mode
-LOGGING["formatters"]["celery_verbose"] = LOGGING["formatters"]["verbose"]  # noqa F405
-LOGGING["loggers"] = {  # noqa F405
+LOGGING["formatters"]["celery_verbose"] = LOGGING["formatters"]["verbose"]
+LOGGING["loggers"] = {
     "safe_transaction_service": {
         "level": "DEBUG",
     }

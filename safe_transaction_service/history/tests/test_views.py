@@ -586,9 +586,7 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
         self.assertEqual(response.data["results"][0]["transfers"][0]["value"], "0")
 
     def test_all_transactions_duplicated_multisig_tx_view(self):
-        """
-        Test 2 module transactions with the same tx_hash
-        """
+        """Test 2 module transactions with the same tx_hash."""
         safe_address = Account.create().address
         multisig_transaction_1 = MultisigTransactionFactory(safe=safe_address)
         multisig_transaction_2 = MultisigTransactionFactory(
@@ -616,9 +614,7 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
         )
 
     def test_all_transactions_duplicated_module_view(self):
-        """
-        Test 2 module transactions with the same tx_hash
-        """
+        """Test 2 module transactions with the same tx_hash."""
         safe_address = Account.create().address
         module_transaction_1 = ModuleTransactionFactory(safe=safe_address)
         module_transaction_2 = ModuleTransactionFactory(
@@ -907,8 +903,10 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
         self,
     ):
         """
-        An unbound ``approveHash`` confirmation of the owner made on another Safe does
-        not block the owner's signature: it is replaced by it
+        An unbound ``approveHash`` on another Safe does not block the owner's signature.
+
+        The ``approveHash`` confirmation is of the same owner, and the signature
+        replaces it
         """
         owner_account = Account.create()
         safe = self.deploy_test_safe(owners=[owner_account.address])
@@ -1410,10 +1408,7 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
             self.assertEqual(response.data["count_unique_nonce"], 1)
 
     def test_get_multisig_transactions_unique_nonce(self):
-        """
-        Unique nonce should follow the trusted filter
-        """
-
+        """Unique nonce should follow the trusted filter."""
         safe = self.deploy_test_safe()
         safe_address = safe.address
         url = reverse("v1:history:multisig-transactions", args=(safe_address,))
@@ -2378,8 +2373,9 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
 
     def test_post_multisig_transactions_with_zero_address_signature(self):
         """
-        A signature that cannot be recovered parses with ``NULL_ADDRESS`` as owner, and
-        it must be rejected as not valid.
+        A signature that cannot be recovered parses with ``NULL_ADDRESS`` as owner.
+
+        It must be rejected as not valid.
         """
         safe_owner = Account.create()
         safe = self.deploy_test_safe(owners=[safe_owner.address])
@@ -4419,7 +4415,7 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
     def test_safe_export_view(self):
-        """Test the export endpoint for CSV export functionality"""
+        """Test the export endpoint for CSV export functionality."""
         safe_address = Account.create().address
         # Test with non-existent safe
         response = self.client.get(
@@ -5169,7 +5165,8 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
 
     def test_export_view_priority_deduplication(self):
         """
-        Test that the export view correctly prioritizes transaction types:
+        Test that the export view correctly prioritizes transaction types.
+
         1. Module transactions (highest priority)
         2. Multisig transactions
         3. Standalone transfers (lowest priority)
@@ -5271,6 +5268,7 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
     def test_export_view_standalone_transfer_priority(self):
         """
         Test that standalone transfers (no multisig/module) work correctly.
+
         This validates the priority logic handles the "ELSE 3" case.
         """
         self._setup_export_tests()
@@ -5458,9 +5456,10 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
 
     def test_export_view_incoming_transfer_from_safe_payment_is_null(self):
         """
-        When Safe B receives a transfer from Safe A, the multisig transaction
-        belongs to Safe A. Safe B's export should show null for payment, gas_token,
-        gas_token_symbol and gas_token_decimals (case: Safe-to-Safe transfer).
+        When Safe B receives a transfer from Safe A, the multisig transaction belongs to Safe A.
+
+        Safe B's export should show null for payment, gas_token, gas_token_symbol and
+        gas_token_decimals (case: Safe-to-Safe transfer).
         """
         self._setup_export_tests()
 
@@ -5498,12 +5497,12 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
 
 
 class TestViewsV141(TestViewsV150):
-    """
-    Test views with Safe v1.4.1 contracts.
-    """
+    """Test views with Safe v1.4.1 contracts."""
 
     def deploy_test_safe(self, *args, **kwargs) -> Safe:
         """
+        Deploy the last available Safe.
+
         :param args:
         :param kwargs:
         :return: Deploy last available Safe
@@ -5512,12 +5511,12 @@ class TestViewsV141(TestViewsV150):
 
 
 class TestViewsV130(TestViewsV150):
-    """
-    Test views with Safe v1.3.0 contracts.
-    """
+    """Test views with Safe v1.3.0 contracts."""
 
     def deploy_test_safe(self, *args, **kwargs) -> Safe:
         """
+        Deploy the last available Safe.
+
         :param args:
         :param kwargs:
         :return: Deploy last available Safe
@@ -5526,12 +5525,12 @@ class TestViewsV130(TestViewsV150):
 
 
 class TestViewsV111(TestViewsV150):
-    """
-    Test views with Safe v1.1.1 contracts.
-    """
+    """Test views with Safe v1.1.1 contracts."""
 
     def deploy_test_safe(self, *args, **kwargs) -> Safe:
         """
+        Deploy the last available Safe.
+
         :param args:
         :param kwargs:
         :return: Deploy last available Safe
@@ -5541,8 +5540,9 @@ class TestViewsV111(TestViewsV150):
 
 class TestBannedSafeViews(SafeTestCaseMixin, APITestCase):
     """
-    Isolates the behavior for banned Safes (``SafeContract.banned``), which
-    must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
+    Isolates the behavior for banned Safes (``SafeContract.banned``).
+
+    They must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
     endpoint and be excluded from the owners endpoints
     """
 

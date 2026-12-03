@@ -89,8 +89,10 @@ class TransactionService:
         ids_with_txs: tuple[str, list[AnySafeTransaction]],
     ):
         """
-        Store executed transactions older than 10 minutes, using `ethereum_tx_hash` as key (for
-        MultisigTransaction it will be `SafeTxHash`) and expire them in one hour
+        Store executed transactions older than 10 minutes in the cache.
+
+        `ethereum_tx_hash` is used as key (for MultisigTransaction it will be
+        `SafeTxHash`) and they expire in one hour
 
         :param safe_address:
         :param ids_with_txs:
@@ -110,7 +112,7 @@ class TransactionService:
         if to_store:
             pipe = self.redis.pipeline()
             pipe.mset(to_store)
-            for key in to_store.keys():
+            for key in to_store:
                 pipe.expire(key, self.cache_expiration)
             pipe.execute()
 
@@ -122,6 +124,7 @@ class TransactionService:
     ) -> QuerySet:
         """
         Build a queryset with all the executed `ethereum transactions` for a Safe for paginated filtering.
+
         That includes:
         - MultisigTransactions
         - ModuleTransactions
@@ -143,13 +146,12 @@ class TransactionService:
         self, safe_address: str, ids_to_search: Sequence[str]
     ) -> list[AnySafeTransaction]:
         """
-        Now that we know how to paginate, we retrieve the real transactions
+        Now that we know how to paginate, we retrieve the real transactions.
 
         :param safe_address:
         :param ids_to_search: `SafeTxHash` for MultisigTransactions, `txHash` for other transactions
         :return:
         """
-
         logger.debug(
             "[%s] Getting %d txs from identifiers", safe_address, len(ids_to_search)
         )
@@ -284,6 +286,8 @@ class TransactionService:
             transaction_id: str,
         ) -> list[MultisigTransaction | ModuleTransaction | EthereumTx]:
             """
+            Get the transactions of a transaction id.
+
             :param transaction_id: SafeTxHash (in case of a ``MultisigTransaction``) or Ethereum ``TxHash`` for the rest
             :return: Transactions for the transaction id, with transfers appended
             """
@@ -313,10 +317,7 @@ class TransactionService:
                 return result
 
             # This cannot happen if logic is ok
-            if not result:
-                raise ValueError(
-                    "Tx not found, problem merging all transactions together"
-                )
+            raise ValueError("Tx not found, problem merging all transactions together")
 
         logger.debug(
             "[%s] Got all transactions from tx identifiers. Storing in cache",
@@ -388,7 +389,7 @@ class TransactionService:
         offset: int = 0,
     ) -> tuple[list[dict[str, Any]], int]:
         """
-        Get transactions optimized for CSV export using raw SQL queries
+        Get transactions optimized for CSV export using raw SQL queries.
 
         :param safe_address: Safe address to get transactions for
         :param execution_date_gte: Filter transactions executed after this date

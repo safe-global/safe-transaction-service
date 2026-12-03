@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-"""
-Contains classes for processing indexed data and store Safe related models in database
-"""
+"""Contains classes for processing indexed data and store Safe related models in database."""
 
 import dataclasses
 import logging
@@ -9,6 +7,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists
 
@@ -92,8 +91,6 @@ class ProcessedResult:
 class SafeTxProcessorProvider:
     def __new__(cls):
         if not hasattr(cls, "instance"):
-            from django.conf import settings
-
             ethereum_client = get_auto_ethereum_client()
             ethereum_tracing_client = (
                 EthereumClient(settings.ETHEREUM_TRACING_NODE_URL)
@@ -123,9 +120,7 @@ class TxProcessor(ABC):
 
 
 class SafeTxProcessor(TxProcessor):
-    """
-    Processor for txs on Safe Contracts v0.0.1 - v1.0.0
-    """
+    """Processor for txs on Safe Contracts v0.0.1 - v1.0.0."""
 
     def __init__(
         self,
@@ -134,12 +129,13 @@ class SafeTxProcessor(TxProcessor):
         aa_processor_service: AaProcessorService,
     ):
         """
+        Set up the processor.
+
         :param ethereum_client: Used for regular RPC calls
         :param ethereum_tracing_client: Used for RPC calls requiring trace methods. It's required to get
            previous traces for a given `InternalTx` if not found on database
         :param aa_processor_service: Used for detecting and processing 4337 transactions
         """
-
         # This safe_tx_failure events allow us to detect a failed safe transaction
         self.ethereum_client = ethereum_client
         self.ethereum_tracing_client = ethereum_tracing_client
@@ -183,6 +179,8 @@ class SafeTxProcessor(TxProcessor):
 
     def clear_cache(self, safe_address: ChecksumAddress | None = None) -> bool:
         """
+        Clear the cache of the processor.
+
         :param safe_address:
         :return: `True` if anything was deleted from cache, `False` otherwise
         """
@@ -198,8 +196,7 @@ class SafeTxProcessor(TxProcessor):
         self, ethereum_tx: EthereumTx, safe_tx_hash: HexStr | bytes
     ) -> tuple[bool, int | None]:
         """
-        Scans transaction logs to determine whether a Safe multisig tx failed and
-        what payment was made to the executor.
+        Scan transaction logs to determine whether a Safe multisig tx failed and what payment was made to the executor.
 
         Both ExecutionSuccess and ExecutionFailure carry a `payment` field representing
         the gas refund paid by the Safe to the transaction executor.
@@ -253,7 +250,7 @@ class SafeTxProcessor(TxProcessor):
         safe_address: ChecksumAddress,
     ) -> bool:
         """
-        Detects module failure events on a Safe Module Tx
+        Detect module failure events on a Safe Module Tx.
 
         :param ethereum_tx:
         :param module_address:
@@ -274,7 +271,7 @@ class SafeTxProcessor(TxProcessor):
 
     def _get_previous_trace(self, internal_tx: InternalTx):
         """
-        Fetches the previous trace for a given InternalTx using the tracing client.
+        Fetch the previous trace for a given InternalTx using the tracing client.
 
         :param internal_tx:
         :return: Previous trace
@@ -316,6 +313,8 @@ class SafeTxProcessor(TxProcessor):
         self, master_copy: ChecksumAddress
     ) -> str | None:
         """
+        Get the Safe version of a master copy.
+
         :param master_copy:
         :return: Safe version for master copy address
         """
@@ -336,6 +335,8 @@ class SafeTxProcessor(TxProcessor):
         self, old_safe_version: str, new_safe_version: str
     ) -> bool:
         """
+        Check if a Safe version upgrade breaks signatures.
+
         :param old_safe_version:
         :param new_safe_version:
         :return: `True` if migrating from a Master Copy old version to a new version breaks signatures,
@@ -360,6 +361,8 @@ class SafeTxProcessor(TxProcessor):
         new_owner: ChecksumAddress | None,
     ) -> None:
         """
+        Swap or remove an owner.
+
         :param internal_tx:
         :param safe_status:
         :param owner:
@@ -443,7 +446,7 @@ class SafeTxProcessor(TxProcessor):
         modified_fields: list[str],
     ) -> SafeLastStatus:
         """
-        Updates `SafeLastStatus`. An entry to `SafeStatus` is added too via a Django signal.
+        Update `SafeLastStatus`. An entry to `SafeStatus` is added too via a Django signal.
 
         :param safe_last_status:
         :param internal_tx:
@@ -463,7 +466,7 @@ class SafeTxProcessor(TxProcessor):
         self, internal_txs_decoded: Sequence[InternalTxDecoded]
     ) -> list[bool]:
         """
-        Optimize to process multiple transactions in a batch
+        Optimize to process multiple transactions in a batch.
 
         :param internal_txs_decoded:
         :return: list of `True` if an element was processed correctly, `False` otherwise.
@@ -539,7 +542,8 @@ class SafeTxProcessor(TxProcessor):
         self, internal_tx_decoded: InternalTxDecoded
     ) -> ProcessedResult:
         """
-        Decode internal tx and creates needed models
+        Decode internal tx and create needed models.
+
         :param internal_tx_decoded: InternalTxDecoded to process. It will be set as `processed`
         :return: ProcessedResult with whether the tx was processed and any SafeRelevantTransaction to insert
         """
@@ -815,11 +819,7 @@ class SafeTxProcessor(TxProcessor):
             elif function_name == "execTransaction":
                 logger.debug("[%s] Processing transaction execution", contract_address)
                 # Events for L2 Safes store information about nonce
-                nonce = (
-                    arguments["nonce"]
-                    if "nonce" in arguments
-                    else safe_last_status.nonce
-                )
+                nonce = arguments.get("nonce", safe_last_status.nonce)
                 if (
                     "baseGas" in arguments
                 ):  # `dataGas` was renamed to `baseGas` in v1.0.0

@@ -508,10 +508,7 @@ class TestAccountAbstractionViews(SafeTestCaseMixin, APITestCase):
     def test_safe_operation_valid_until_create_view(
         self, get_chain_id_mock: MagicMock, get_owners_mock: MagicMock
     ):
-        """
-        Make sure `valid_until` checks are working
-        """
-
+        """Make sure `valid_until` checks are working."""
         account = Account.create()
         get_owners_mock.return_value = [account.address]
         safe_address = safe_4337_address
@@ -610,10 +607,7 @@ class TestAccountAbstractionViews(SafeTestCaseMixin, APITestCase):
     def test_safe_operation_paymaster_and_data_create_view(
         self, get_chain_id_mock: MagicMock, get_owners_mock: MagicMock
     ):
-        """
-        Make sure `valid_until` checks are working
-        """
-
+        """Make sure `valid_until` checks are working."""
         account = Account.create()
         get_owners_mock.return_value = [account.address]
         safe_address = safe_4337_address
@@ -1023,8 +1017,9 @@ class TestAccountAbstractionViews(SafeTestCaseMixin, APITestCase):
 
 class TestBannedSafeViews(SafeTestCaseMixin, APITestCase):
     """
-    Isolates the behavior for banned Safes (``SafeContract.banned``), which
-    must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
+    Isolates the behavior for banned Safes (``SafeContract.banned``).
+
+    They must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
     endpoint
     """
 

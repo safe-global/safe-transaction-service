@@ -24,9 +24,7 @@ logger = getLogger(__name__)
 
 
 class SafeMessage(TimeStampedModel):
-    """
-    Safe Message (EIP-191 or EIP-712) to build an EIP-1271 signature from
-    """
+    """Safe Message (EIP-191 or EIP-712) to build an EIP-1271 signature from."""
 
     # Message hash is tied to Safe domain, so it's guaranteed to be unique
     message_hash = Keccak256Field(primary_key=True)
@@ -61,9 +59,10 @@ class SafeMessage(TimeStampedModel):
 
     def build_eip1271_signature(self) -> bytes:
         """
-        Build a single EIP-1271 signature claiming ``self.safe`` as signer, with the inner
-        multi-owner blob assembled in the format expected by Safe's ``checkSignatures``
-        (statics first, dynamics last with cumulative offsets).
+        Build a single EIP-1271 signature claiming ``self.safe`` as signer.
+
+        The inner multi-owner blob is assembled in the format expected by Safe's
+        ``checkSignatures`` (statics first, dynamics last with cumulative offsets).
 
         Unlike ``build_signature``, which naively concatenates per-owner confirmations and
         works only when every confirmation is an EOA signature, this produces a blob that is
@@ -109,9 +108,7 @@ class SafeMessage(TimeStampedModel):
 
 
 class SafeMessageConfirmation(TimeStampedModel):
-    """
-    Owner signature for a Safe Message
-    """
+    """Owner signature for a Safe Message."""
 
     # Covered by the unique (safe_message, owner) index
     safe_message = models.ForeignKey(

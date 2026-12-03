@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-"""
-Build event payloads for the queue and publish them
-"""
+"""Build event payloads for the queue and publish them."""
 
 import dataclasses
 from datetime import datetime, timedelta
@@ -49,6 +47,8 @@ EVENT_MAX_AGE = timedelta(minutes=60)
 
 def is_too_old_for_event(when: datetime) -> bool:
     """
+    Check if the data is too old to send an event.
+
     :param when: Moment the data of the event was created, modified or mined
     :return: ``True`` if the data is older than ``EVENT_MAX_AGE``
     """
@@ -68,9 +68,10 @@ def set_safe_membership(
     from_is_a_safe: bool,
 ) -> None:
     """
-    Annotate a ``TokenTransfer`` / ether ``InternalTx`` with whether its `to` / `_from`
-    side is a tracked Safe, so `build_event_payload` only emits the directional
-    event for the Safe side.
+    Annotate a ``TokenTransfer`` / ether ``InternalTx`` with its Safe sides.
+
+    That is, whether its `to` / `_from` side is a tracked Safe, so
+    `build_event_payload` only emits the directional event for the Safe side.
 
     Called by the indexers at index time (where Safe membership is known in memory). The
     attribute is transient; it survives to the `post_bulk_create` signal because the same
@@ -140,6 +141,8 @@ def build_event_payload(
     deleted: bool = False,
 ) -> list[dict[str, Any]]:
     """
+    Build the event payloads of an instance.
+
     :param sender: Sender type
     :param instance: Sender instance
     :param deleted: If the instance has been deleted
@@ -296,9 +299,9 @@ def build_event_payload(
 
 def filter_banned_payloads(payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
-    Exclude event payloads addressed to a banned Safe (``SafeContract.banned``),
-    so no events are emitted for them. Payloads without an ``address`` (e.g.
-    global delegates) are kept.
+    Exclude event payloads addressed to a banned Safe (``SafeContract.banned``), so no events are emitted for them.
+
+    Payloads without an ``address`` (e.g. global delegates) are kept.
 
     :param payloads:
     :return: Payloads not addressed to a banned Safe
@@ -317,11 +320,11 @@ def filter_banned_payloads(payloads: list[dict[str, Any]]) -> list[dict[str, Any
 
 def send_payloads_on_commit(payloads: list[dict[str, Any]]) -> None:
     """
-    Publish the payloads when the current database transaction commits,
-    excluding payloads addressed to a banned Safe. The banned set is cached
-    in memory, so bans propagate within ``BANNED_SAFES_CACHE_TTL``. Payloads
-    without an ``address`` are kept (e.g. delegate events not tied to a
-    Safe). Every event producer must publish through here
+    Publish the payloads when the current database transaction commits, excluding payloads addressed to a banned Safe.
+
+    The banned set is cached in memory, so bans propagate within
+    ``BANNED_SAFES_CACHE_TTL``. Payloads without an ``address`` are kept (e.g. delegate
+    events not tied to a Safe). Every event producer must publish through here
 
     :param payloads:
     :return:
@@ -337,6 +340,7 @@ def is_relevant_event(
 ) -> bool:
     """
     For `MultisigTransaction`, event is valid if the instance was modified in the last `EVENT_MAX_AGE`.
+
     For the other instances, event is valid if the instance was created in the last `EVENT_MAX_AGE`.
     This time restriction is important to prevent sending duplicate transactions when reindexing.
 
@@ -351,9 +355,7 @@ def is_relevant_event(
         # Don't send events for `not trusted` transactions
         if not instance.trusted or is_too_old_for_event(instance.modified):
             return False
-    elif not created:
-        return False
-    elif is_too_old_for_event(instance.created):
+    elif not created or is_too_old_for_event(instance.created):
         return False
     return True
 
@@ -454,9 +456,10 @@ SAFE_CONFIG_FUNCTIONS = frozenset(
 @dataclasses.dataclass(frozen=True, slots=True)
 class SafeConfigSnapshot:
     """
-    Copy of the configuration fields of a ``SafeLastStatus``. The lists are
-    copied, as the processor keeps mutating the same ``SafeLastStatus`` instance
-    for the next decoded txs of the batch.
+    Copy of the configuration fields of a ``SafeLastStatus``.
+
+    The lists are copied, as the processor keeps mutating the same ``SafeLastStatus``
+    instance for the next decoded txs of the batch.
     """
 
     owners: list[ChecksumAddress]
@@ -500,10 +503,11 @@ def take_safe_config_snapshot(
     safe_status: SafeLastStatus | None,
 ) -> SafeConfigSnapshot | None:
     """
-    Take the configuration of the Safe before processing a decoded tx, to build
-    its ``SAFE_CONFIG_UPDATED`` payloads after with ``build_safe_config_payloads``.
-    The age is checked with the block timestamp, the same as ``MODULE_TRANSACTION``
-    events.
+    Take the configuration of the Safe before processing a decoded tx.
+
+    It is used to build the ``SAFE_CONFIG_UPDATED`` payloads of the decoded tx after,
+    with ``build_safe_config_payloads``. The age is checked with the block timestamp,
+    the same as ``MODULE_TRANSACTION`` events.
 
     :param function_name: Decoded function about to be processed
     :param internal_tx: Internal tx about to be processed
@@ -526,10 +530,10 @@ def build_safe_config_payloads(
     safe_status: SafeLastStatus,
 ) -> list[dict[str, Any]]:
     """
-    Build one ``SAFE_CONFIG_UPDATED`` payload per configuration change made by a
-    decoded tx, following the Safe contract events: a swapped owner is a removed
-    owner plus an added owner, and the threshold is only reported when its value
-    changes.
+    Build one ``SAFE_CONFIG_UPDATED`` payload per configuration change of a decoded tx.
+
+    The payloads follow the Safe contract events: a swapped owner is a removed owner
+    plus an added owner, and the threshold is only reported when its value changes.
 
     :param previous_config: Snapshot returned by ``take_safe_config_snapshot``
     :param internal_tx: Processed internal tx

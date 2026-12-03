@@ -152,9 +152,7 @@ class TestAaProcessorService(TestCase):
         get_user_operation_by_hash_mock: MagicMock,
         get_user_operation_receipt_mock: MagicMock,
     ):
-        """
-        Entrypoint v0.7.0 endpoints should be ignored
-        """
+        """Entrypoint v0.7.0 endpoints should be ignored."""
         ethereum_tx = history_factories.EthereumTxFactory(
             logs=[clean_receipt_log(log) for log in aa_tx_receipt_mock["logs"]]
         )

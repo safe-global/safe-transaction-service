@@ -426,9 +426,11 @@ class TestSignals(SafeTestCaseMixin, TestCase):
         send_events_mock.reset_mock()
         safe_tx_hash = multisig_tx.safe_tx_hash
         delete_time = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
-        with mock.patch.object(timezone, "now", return_value=delete_time):
-            with self.captureOnCommitCallbacks(execute=True):
-                multisig_tx.delete()
+        with (
+            mock.patch.object(timezone, "now", return_value=delete_time),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            multisig_tx.delete()
 
         deleted_multisig_transaction_payload = {
             "timestamp": int(delete_time.timestamp()),
@@ -476,6 +478,8 @@ class TestSignals(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
+        A transaction bound to existing confirmations emits the pending event.
+
         When a MultisigTransaction is created with trusted=False but unlinked
         confirmations already exist, bind_confirmation promotes it to trusted=True
         in the DB. The in-memory instance must also be updated so the subsequent
@@ -537,11 +541,11 @@ class TestSignals(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
-        An untrusted pending transaction gets its first off-chain confirmation,
-        bound by `multisig_transaction_id`. The transaction becomes trusted and
-        exactly one PENDING_MULTISIG_TRANSACTION event is published, together
-        with the NEW_CONFIRMATION one. Later confirmations do not publish the
-        pending event again.
+        An untrusted pending transaction gets its first off-chain confirmation, bound by `multisig_transaction_id`.
+
+        The transaction becomes trusted and exactly one PENDING_MULTISIG_TRANSACTION
+        event is published, together with the NEW_CONFIRMATION one. Later confirmations
+        do not publish the pending event again.
         """
         with self.captureOnCommitCallbacks(execute=True):
             multisig_tx = MultisigTransactionFactory(trusted=False, ethereum_tx=None)
@@ -578,11 +582,11 @@ class TestSignals(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
-        An on-chain APPROVED_HASH confirmation is indexed with only
-        `multisig_transaction_hash`. Binding it to the untrusted pending
-        transaction makes the transaction trusted and publishes exactly one
-        PENDING_MULTISIG_TRANSACTION event, even when the indexer is behind and
-        the block is older than the event time window.
+        An on-chain APPROVED_HASH confirmation is indexed with only `multisig_transaction_hash`.
+
+        Binding it to the untrusted pending transaction makes the transaction trusted
+        and publishes exactly one PENDING_MULTISIG_TRANSACTION event, even when the
+        indexer is behind and the block is older than the event time window.
         """
         with self.captureOnCommitCallbacks(execute=True):
             multisig_tx = MultisigTransactionFactory(trusted=False, ethereum_tx=None)
@@ -622,9 +626,9 @@ class TestSignals(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
-        A new confirmation for an already trusted pending transaction only
-        publishes NEW_CONFIRMATION. The pending event was already published
-        when the transaction was proposed.
+        A new confirmation for an already trusted pending transaction only publishes NEW_CONFIRMATION.
+
+        The pending event was already published when the transaction was proposed.
         """
         multisig_tx = MultisigTransactionFactory(trusted=True, ethereum_tx=None)
 
@@ -639,10 +643,7 @@ class TestSignals(SafeTestCaseMixin, TestCase):
     def test_no_pending_event_for_confirmation_of_executed_tx(
         self, send_events_mock: MagicMock
     ):
-        """
-        A confirmation making an executed transaction trusted must not publish
-        a PENDING_MULTISIG_TRANSACTION event.
-        """
+        """A confirmation making an executed transaction trusted must not publish a PENDING_MULTISIG_TRANSACTION event."""
         multisig_tx = MultisigTransactionFactory(trusted=False)
         self.assertTrue(multisig_tx.executed)
 
@@ -659,10 +660,7 @@ class TestSignals(SafeTestCaseMixin, TestCase):
     def test_no_pending_event_for_confirmation_of_unknown_tx(
         self, send_events_mock: MagicMock
     ):
-        """
-        A confirmation for a transaction not stored in the service publishes
-        nothing from the binding logic.
-        """
+        """A confirmation for a transaction not stored in the service publishes nothing from the binding logic."""
         with self.captureOnCommitCallbacks(execute=True):
             MultisigConfirmationFactory(
                 multisig_transaction=None,
@@ -817,10 +815,7 @@ class TestSignals(SafeTestCaseMixin, TestCase):
 
 
 class TestBannedSafeEvents(SafeTestCaseMixin, TestCase):
-    """
-    Isolates the behavior for banned Safes (``SafeContract.banned``): no
-    events must be emitted for them
-    """
+    """Isolates the behavior for banned Safes (``SafeContract.banned``): no events must be emitted for them."""
 
     def setUp(self):
         super().setUp()

@@ -15,9 +15,7 @@ from .models import SafeOperation, SafeOperationConfirmation, UserOperation
 
 @extend_schema(tags=["4337"])
 class SafeOperationView(RetrieveAPIView):
-    """
-    Returns a SafeOperation given its Safe operation hash
-    """
+    """Returns a SafeOperation given its Safe operation hash."""
 
     lookup_field = "hash"
     lookup_url_kwarg = "safe_operation_hash"
@@ -58,12 +56,11 @@ class SafeOperationsView(BannedSafeMixin, ListCreateAPIView):
             return serializers.SafeOperationWithUserOperationResponseSerializer
         elif self.request.method == "POST":
             return serializers.SafeOperationSerializer
+        return None
 
     @extend_schema(tags=["4337"])
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns the list of SafeOperations for a given Safe account
-        """
+        """Return the list of SafeOperations for a given Safe account."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -81,10 +78,7 @@ class SafeOperationsView(BannedSafeMixin, ListCreateAPIView):
         responses={201: "Created"},
     )
     def post(self, request, address, *args, **kwargs):
-        """
-        Adds a new SafeOperation for a given Safe account
-        """
-
+        """Add a new SafeOperation for a given Safe account."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -121,6 +115,7 @@ class SafeOperationConfirmationsView(ListCreateAPIView):
             return serializers.SafeOperationConfirmationResponseSerializer
         elif self.request.method == "POST":
             return serializers.SafeOperationConfirmationSerializer
+        return None
 
     @extend_schema(
         tags=["4337"],
@@ -130,9 +125,7 @@ class SafeOperationConfirmationsView(ListCreateAPIView):
         },
     )
     def get(self, request, *args, **kwargs):
-        """
-        Get the list of confirmations for a multisig transaction
-        """
+        """Get the list of confirmations for a SafeOperation."""
         return super().get(request, *args, **kwargs)
 
     @extend_schema(
@@ -145,17 +138,17 @@ class SafeOperationConfirmationsView(ListCreateAPIView):
     )
     def post(self, request, *args, **kwargs):
         """
-        Add a confirmation for a transaction. More than one signature can be used. This endpoint does not support
-        the use of delegates to make a transaction trusted.
+        Add a confirmation for a transaction.
+
+        More than one signature can be used. This endpoint does not support the use of delegates to make a
+        transaction trusted.
         """
         return super().post(request, *args, **kwargs)
 
 
 @extend_schema(tags=["4337"])
 class UserOperationView(RetrieveAPIView):
-    """
-    Returns a UserOperation given its user operation hash
-    """
+    """Returns a UserOperation given its user operation hash."""
 
     lookup_field = "hash"
     lookup_url_kwarg = "user_operation_hash"
@@ -195,9 +188,7 @@ class UserOperationsView(BannedSafeMixin, ListAPIView):
 
     @extend_schema(tags=["4337"])
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns the list of UserOperations for a given Safe account
-        """
+        """Return the list of UserOperations for a given Safe account."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,

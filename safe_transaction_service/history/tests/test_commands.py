@@ -6,6 +6,7 @@ from io import StringIO
 from unittest import mock
 from unittest.mock import MagicMock, PropertyMock
 
+from django.conf import settings
 from django.core.management import CommandError, call_command
 from django.db.models import Min
 from django.db.models.signals import post_save
@@ -53,9 +54,7 @@ from .utils import get_sent_event_types
 
 class TestCommands(SafeTestCaseMixin, TestCase):
     def test_bind_confirmations(self):
-        """
-        Only unbound confirmations made on the transaction's Safe are bound to it
-        """
+        """Only unbound confirmations made on the transaction's Safe are bound to it."""
         with factory.django.mute_signals(post_save):
             multisig_tx = MultisigTransactionFactory(ethereum_tx=None)
             same_safe_confirmation = MultisigConfirmationFactory(
@@ -89,8 +88,10 @@ class TestCommands(SafeTestCaseMixin, TestCase):
         trace_address: str = "0",
     ) -> EthereumTx:
         """
-        Store a decoded ``approveHash`` called on ``safe_address``, with the owner in
-        the arguments like the L2 events indexer, or without it like the L1 traces
+        Store a decoded ``approveHash`` called on ``safe_address``.
+
+        It has the owner in the arguments like the L2 events indexer, or not like the
+        L1 traces
 
         :return: Ethereum tx of the approval
         """
@@ -122,9 +123,10 @@ class TestCommands(SafeTestCaseMixin, TestCase):
 
     def test_backfill_multisig_confirmation_safe_address_fills_safe_address(self):
         """
-        Approvals stored without Safe take the Safe where ``approveHash`` was called
-        in their ethereum tx. Approvals with no matching call, or approved on several
-        Safes, are skipped, and other confirmations are not read
+        Approvals stored without Safe take the Safe where ``approveHash`` was called in their ethereum tx.
+
+        Approvals with no matching call, or approved on several Safes, are skipped, and
+        other confirmations are not read
         """
         safe_address = Account.create().address
         l1_owner = Account.create().address
@@ -207,6 +209,8 @@ class TestCommands(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
+        The backfill fixes the approval bindings and the trusted flag.
+
         After filling the Safe address: an unbound approval made on the Safe of a
         stored transaction is bound and makes it trusted, an approval bound to a
         transaction of another Safe is unbound, and a pending transaction left with
@@ -362,8 +366,10 @@ class TestCommands(SafeTestCaseMixin, TestCase):
         self,
     ):
         """
-        A transaction that gets a real confirmation after it is selected to be
-        untrusted, but before it is written, stays trusted
+        A transaction confirmed while the command runs stays trusted.
+
+        It gets a real confirmation after it is selected to be untrusted, but before
+        it is written
         """
         safe_address = Account.create().address
         with factory.django.mute_signals(post_save):
@@ -383,8 +389,9 @@ class TestCommands(SafeTestCaseMixin, TestCase):
 
         class StdoutAddingConfirmation(StringIO):
             """
-            Stores the owner's signature when the command reports the
-            transaction it is going to untrust, like a request served meanwhile
+            Stores the owner's signature when a transaction to untrust is reported.
+
+            It acts like a request served meanwhile
             """
 
             def write(self, text: str) -> int:
@@ -492,12 +499,59 @@ class TestCommands(SafeTestCaseMixin, TestCase):
 
         safe_master_copy = SafeMasterCopyFactory(l2=False)
         buf = StringIO()
-        with self.assertLogs(logger_name, level="INFO") as cm:
-            with mock.patch.object(
+        with (
+            self.assertLogs(logger_name, level="INFO") as cm,
+            mock.patch.object(
                 InternalTxIndexer, "find_relevant_elements", return_value=[]
-            ) as find_relevant_elements_mock:
-                IndexServiceProvider.del_singleton()
-                from_block_number = 100
+            ) as find_relevant_elements_mock,
+        ):
+            IndexServiceProvider.del_singleton()
+            from_block_number = 100
+            block_process_limit = 500
+            call_command(
+                command,
+                f"--block-process-limit={block_process_limit}",
+                f"--from-block-number={from_block_number}",
+                stdout=buf,
+            )
+            expected_addresses = [safe_master_copy.address]
+            self.assertIn(
+                f"Start reindexing addresses {expected_addresses}",
+                cm.output[0],
+            )
+            self.assertIn("found 0 traces/events", cm.output[1])
+            self.assertIn(
+                f"End reindexing addresses {expected_addresses}",
+                cm.output[3],
+            )
+            find_relevant_elements_mock.assert_any_call(
+                {safe_master_copy.address},
+                from_block_number,
+                from_block_number + block_process_limit - 1,
+            )
+            find_relevant_elements_mock.assert_any_call(
+                {safe_master_copy.address},
+                from_block_number + block_process_limit,
+                current_block_number_mock.return_value,
+            )
+            self.assertEqual(find_relevant_elements_mock.call_count, 2)
+
+        with self.settings(ETH_L2_NETWORK=True):
+            IndexServiceProvider.del_singleton()
+            buf = StringIO()
+            with self.assertLogs(logger_name, level="WARNING") as cm:
+                call_command(command, "--from-block-number=71", stdout=buf)
+                self.assertIn("No addresses to process", cm.output[0])
+
+            with (
+                self.assertLogs(logger_name, level="INFO") as cm,
+                mock.patch.object(
+                    SafeEventsIndexer, "find_relevant_elements", return_value=[]
+                ) as find_relevant_elements_mock,
+            ):
+                safe_l2_master_copy = SafeMasterCopyFactory(l2=True)
+                buf = StringIO()
+                from_block_number = 200
                 block_process_limit = 500
                 call_command(
                     command,
@@ -505,7 +559,7 @@ class TestCommands(SafeTestCaseMixin, TestCase):
                     f"--from-block-number={from_block_number}",
                     stdout=buf,
                 )
-                expected_addresses = [safe_master_copy.address]
+                expected_addresses = [safe_l2_master_copy.address]
                 self.assertIn(
                     f"Start reindexing addresses {expected_addresses}",
                     cm.output[0],
@@ -516,105 +570,64 @@ class TestCommands(SafeTestCaseMixin, TestCase):
                     cm.output[3],
                 )
                 find_relevant_elements_mock.assert_any_call(
-                    {safe_master_copy.address},
+                    {safe_l2_master_copy.address},
                     from_block_number,
                     from_block_number + block_process_limit - 1,
                 )
                 find_relevant_elements_mock.assert_any_call(
-                    {safe_master_copy.address},
+                    {safe_l2_master_copy.address},
                     from_block_number + block_process_limit,
                     current_block_number_mock.return_value,
                 )
                 self.assertEqual(find_relevant_elements_mock.call_count, 2)
 
-        with self.settings(ETH_L2_NETWORK=True):
-            IndexServiceProvider.del_singleton()
-            buf = StringIO()
-            with self.assertLogs(logger_name, level="WARNING") as cm:
-                call_command(command, "--from-block-number=71", stdout=buf)
-                self.assertIn("No addresses to process", cm.output[0])
-
-            with self.assertLogs(logger_name, level="INFO") as cm:
-                with mock.patch.object(
-                    SafeEventsIndexer, "find_relevant_elements", return_value=[]
-                ) as find_relevant_elements_mock:
-                    safe_l2_master_copy = SafeMasterCopyFactory(l2=True)
-                    buf = StringIO()
-                    from_block_number = 200
-                    block_process_limit = 500
-                    call_command(
-                        command,
-                        f"--block-process-limit={block_process_limit}",
-                        f"--from-block-number={from_block_number}",
-                        stdout=buf,
-                    )
-                    expected_addresses = [safe_l2_master_copy.address]
-                    self.assertIn(
-                        f"Start reindexing addresses {expected_addresses}",
-                        cm.output[0],
-                    )
-                    self.assertIn("found 0 traces/events", cm.output[1])
-                    self.assertIn(
-                        f"End reindexing addresses {expected_addresses}",
-                        cm.output[3],
-                    )
-                    find_relevant_elements_mock.assert_any_call(
-                        {safe_l2_master_copy.address},
-                        from_block_number,
-                        from_block_number + block_process_limit - 1,
-                    )
-                    find_relevant_elements_mock.assert_any_call(
-                        {safe_l2_master_copy.address},
-                        from_block_number + block_process_limit,
-                        current_block_number_mock.return_value,
-                    )
-                    self.assertEqual(find_relevant_elements_mock.call_count, 2)
-
         # Test without --from-block-number
         with self.settings(ETH_L2_NETWORK=True):
             IndexServiceProvider.del_singleton()
-            with self.assertLogs(logger_name, level="INFO") as cm:
-                with mock.patch.object(
+            with (
+                self.assertLogs(logger_name, level="INFO") as cm,
+                mock.patch.object(
                     SafeEventsIndexer, "find_relevant_elements", return_value=[]
-                ) as find_relevant_elements_mock:
-                    safe_l2_master_copy = SafeMasterCopyFactory(l2=True)
-                    buf = StringIO()
-                    from_block_number = 200
-                    block_process_limit = 500
+                ) as find_relevant_elements_mock,
+            ):
+                safe_l2_master_copy = SafeMasterCopyFactory(l2=True)
+                buf = StringIO()
+                from_block_number = 200
+                block_process_limit = 500
 
-                    safe_address_1 = Account.create().address
-                    safe_address_2 = Account.create().address
-                    # Safes do not exist, so from_block_number cannot be retrieved
-                    with self.assertRaisesMessage(
-                        CommandError,
-                        "Cannot get from-block-number, please set --from-block-number yourself",
-                    ):
-                        call_command(
-                            command,
-                            addresses=[safe_address_1, safe_address_2],
-                            block_process_limit=block_process_limit,
-                            stdout=buf,
-                        )
-
-                    # Create Safes on the database and try again
-                    buf = StringIO()
-                    SafeContractFactory(
-                        address=safe_address_1, ethereum_tx__block__number=4
-                    )
-                    SafeContractFactory(
-                        address=safe_address_2, ethereum_tx__block__number=8
-                    )
+                safe_address_1 = Account.create().address
+                safe_address_2 = Account.create().address
+                # Safes do not exist, so from_block_number cannot be retrieved
+                with self.assertRaisesMessage(
+                    CommandError,
+                    "Cannot get from-block-number, please set --from-block-number yourself",
+                ):
                     call_command(
                         command,
                         addresses=[safe_address_1, safe_address_2],
                         block_process_limit=block_process_limit,
                         stdout=buf,
                     )
-                    self.assertIn(
-                        f"Start reindexing addresses ['{safe_address_1}', '{safe_address_2}']",
-                        cm.output[0],
-                    )
-                    self.assertIn("Setting from-block-number to 4", buf.getvalue())
+
+                # Create Safes on the database and try again
+                buf = StringIO()
+                SafeContractFactory(
+                    address=safe_address_1, ethereum_tx__block__number=4
+                )
+                SafeContractFactory(
+                    address=safe_address_2, ethereum_tx__block__number=8
+                )
+                call_command(
+                    command,
+                    addresses=[safe_address_1, safe_address_2],
+                    block_process_limit=block_process_limit,
+                    stdout=buf,
+                )
+                self.assertIn(
+                    f"Start reindexing addresses ['{safe_address_1}', '{safe_address_2}']",
+                    cm.output[0],
+                )
+                self.assertIn("Setting from-block-number to 4", buf.getvalue())
 
         IndexServiceProvider.del_singleton()
 
@@ -625,13 +638,11 @@ class TestCommands(SafeTestCaseMixin, TestCase):
         self, current_block_number_mock: PropertyMock
     ):
         """
-        When ``--block-process-limit`` is not provided the indexer's
-        settings-derived limit must drive the first chunk (so auto-adjust
-        engages from that anchor), and no "Setting block-process-limit"
-        line is printed.
-        """
-        from django.conf import settings
+        Without ``--block-process-limit`` the indexer's limit drives the first chunk.
 
+        The limit comes from the settings (so auto-adjust engages from that anchor),
+        and no "Setting block-process-limit" line is printed.
+        """
         # Set high enough so the first chunk is not clamped by stop_block_number
         current_block_number_mock.return_value = 1_000_000
         safe_master_copy = SafeMasterCopyFactory(l2=False)
@@ -683,41 +694,43 @@ class TestCommands(SafeTestCaseMixin, TestCase):
 
         safe_contract = SafeContractFactory()
         buf = StringIO()
-        with self.assertLogs(logger_name, level="INFO") as cm:
-            with mock.patch.object(
+        with (
+            self.assertLogs(logger_name, level="INFO") as cm,
+            mock.patch.object(
                 Erc20EventsIndexer, "find_relevant_elements", return_value=[]
-            ) as find_relevant_elements_mock:
-                IndexServiceProvider.del_singleton()
-                from_block_number = 100
-                block_process_limit = 500
-                call_command(
-                    command,
-                    f"--block-process-limit={block_process_limit}",
-                    f"--from-block-number={from_block_number}",
-                    stdout=buf,
-                )
-                expected_addresses = [safe_contract.address]
-                self.assertIn(
-                    f"Start reindexing addresses {expected_addresses}",
-                    cm.output[0],
-                )
-                self.assertIn("found 0 traces/events", cm.output[1])
-                self.assertIn(
-                    f"End reindexing addresses {expected_addresses}",
-                    cm.output[3],
-                )
-                # The ERC20/721 indexer reindexes with raw-bytes addresses
-                find_relevant_elements_mock.assert_any_call(
-                    {HexBytes(safe_contract.address)},
-                    from_block_number,
-                    from_block_number + block_process_limit - 1,
-                )
-                find_relevant_elements_mock.assert_any_call(
-                    {HexBytes(safe_contract.address)},
-                    from_block_number + block_process_limit,
-                    current_block_number_mock.return_value,
-                )
-                self.assertEqual(find_relevant_elements_mock.call_count, 2)
+            ) as find_relevant_elements_mock,
+        ):
+            IndexServiceProvider.del_singleton()
+            from_block_number = 100
+            block_process_limit = 500
+            call_command(
+                command,
+                f"--block-process-limit={block_process_limit}",
+                f"--from-block-number={from_block_number}",
+                stdout=buf,
+            )
+            expected_addresses = [safe_contract.address]
+            self.assertIn(
+                f"Start reindexing addresses {expected_addresses}",
+                cm.output[0],
+            )
+            self.assertIn("found 0 traces/events", cm.output[1])
+            self.assertIn(
+                f"End reindexing addresses {expected_addresses}",
+                cm.output[3],
+            )
+            # The ERC20/721 indexer reindexes with raw-bytes addresses
+            find_relevant_elements_mock.assert_any_call(
+                {HexBytes(safe_contract.address)},
+                from_block_number,
+                from_block_number + block_process_limit - 1,
+            )
+            find_relevant_elements_mock.assert_any_call(
+                {HexBytes(safe_contract.address)},
+                from_block_number + block_process_limit,
+                current_block_number_mock.return_value,
+            )
+            self.assertEqual(find_relevant_elements_mock.call_count, 2)
         IndexServiceProvider.del_singleton()
 
     def test_setup_service_mainnet(self):
@@ -782,10 +795,12 @@ class TestCommands(SafeTestCaseMixin, TestCase):
     @override_settings(ETH_L2_NETWORK=True)
     def test_setup_safe_singleton_addresses_l2_frontier(self):
         """
-        On an L2 network a new +L2 singleton added to an already-synced chain must start at the
-        current L2 frontier (lowest tx_block_number among L2 singletons), not its deploy block, so
-        it doesn't drag the shared topic-based scan window back. L1-flavour singletons still start
-        from the deploy block.
+        On an L2 network a new +L2 singleton starts at the current L2 frontier.
+
+        The frontier is the lowest tx_block_number among L2 singletons. A singleton added
+        to an already-synced chain must start there, not at its deploy block, so it
+        doesn't drag the shared topic-based scan window back. L1-flavour singletons still
+        start from the deploy block.
         """
         # Already-synced chain: an existing L2 singleton indexed up to a high block
         existing_l2 = SafeMasterCopyFactory(
@@ -829,9 +844,7 @@ class TestCommands(SafeTestCaseMixin, TestCase):
 
     @override_settings(ETH_L2_NETWORK=True)
     def test_setup_safe_singleton_addresses_l2_fresh_db(self):
-        """
-        On a fresh DB (no L2 singletons yet) a new +L2 singleton starts from its deploy block.
-        """
+        """On a fresh DB (no L2 singletons yet) a new +L2 singleton starts from its deploy block."""
         address = Account.create().address
         deploy_block = 4000
         Command()._setup_safe_singleton_addresses([(address, deploy_block, "1.4.1+L2")])
@@ -843,9 +856,11 @@ class TestCommands(SafeTestCaseMixin, TestCase):
     @override_settings(ETH_L2_NETWORK=True)
     def test_setup_safe_singleton_addresses_l2_below_scan_floor(self):
         """
-        On an L2 network a new +L2 singleton deployed below the scan floor (its deploy block is
-        lower than the lowest block ever scanned) starts from its deploy block, not the frontier,
-        so events in the never-scanned gap are not missed.
+        A new +L2 singleton deployed below the scan floor starts from its deploy block.
+
+        This is on an L2 network, when its deploy block is lower than the lowest block
+        ever scanned. It does not start from the frontier, so events in the
+        never-scanned gap are not missed.
         """
         # Already-synced chain that was only ever scanned from block 2000 up to 8000
         SafeMasterCopyFactory(l2=True, initial_block_number=2000, tx_block_number=8000)
@@ -861,9 +876,10 @@ class TestCommands(SafeTestCaseMixin, TestCase):
     @override_settings(ETH_L2_NETWORK=True)
     def test_setup_safe_singleton_addresses_l2_deploy_ahead_of_current(self):
         """
-        While the chain is still catching up, a new +L2 singleton whose deploy block is ahead of
-        the current indexing position starts at its deploy block, never below it, so
-        tx_block_number stays >= initial_block_number.
+        A new +L2 singleton ahead of the indexing position starts at its deploy block.
+
+        This is while the chain is still catching up. It never starts below its deploy
+        block, so tx_block_number stays >= initial_block_number.
         """
         # Chain scanned from block 100, currently only advanced to block 5000
         SafeMasterCopyFactory(l2=True, initial_block_number=100, tx_block_number=5000)
@@ -881,10 +897,11 @@ class TestCommands(SafeTestCaseMixin, TestCase):
     @override_settings(ETH_L2_NETWORK=False)
     def test_setup_safe_singleton_addresses_l1_network_keeps_deploy_block(self):
         """
-        On an L1/tracing network SafeEventsIndexer is disabled and InternalTxIndexer matches
-        traces by address. A +L2 singleton is tracked there too (e.g. on mainnet), so it must
-        start from its deploy block even with a synced L2 row present, or its traces in
-        [deploy, frontier] would never be indexed.
+        On an L1/tracing network SafeEventsIndexer is disabled and InternalTxIndexer matches traces by address.
+
+        A +L2 singleton is tracked there too (e.g. on mainnet), so it must start from its
+        deploy block even with a synced L2 row present, or its traces in [deploy, frontier]
+        would never be indexed.
         """
         # An already-synced +L2 row (would-be frontier at block 5000)
         SafeMasterCopyFactory(l2=True, initial_block_number=100, tx_block_number=5000)
@@ -921,6 +938,7 @@ class TestCommands(SafeTestCaseMixin, TestCase):
     ):
         """
         Test setup_service without any SafeSingleton and ProxyFactory added on safe-eth-py.
+
         Setup service command should check if any of the default addresses is a contract on chain and add them.
         """
         command = "setup_service"
@@ -944,8 +962,10 @@ class TestCommands(SafeTestCaseMixin, TestCase):
         self, ethereum_client_get_network_mock: MagicMock
     ):
         """
-        Test if version or initial block_number is being updated when safe_eth_py contains different version or
-        intial_block_number than the database values.
+        Singletons are updated when safe-eth-py has other values.
+
+        The values are the version or the initial block_number, compared with the
+        database ones.
         """
         command = "setup_service"
         ethereum_network = EthereumNetwork.GANACHE

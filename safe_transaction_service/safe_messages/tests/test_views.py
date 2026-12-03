@@ -471,9 +471,7 @@ class TestMessageViews(SafeTestCaseMixin, APITestCase):
         self.assertEqual(safe_message_confirmation.modified, safe_message.modified)
 
     def test_safe_messages_create_invalid_message_view(self):
-        """
-        An invalid message gets a 400, and the error does not repeat the message.
-        """
+        """An invalid message gets a 400, and the error does not repeat the message."""
         safe_address = Account.create().address
         nested_message: dict = {}
         for _ in range(1_000):
@@ -729,8 +727,9 @@ class TestMessageViews(SafeTestCaseMixin, APITestCase):
 
     def test_nested_eip1271_delegate_flow_end_to_end(self):
         """
-        End-to-end: EOA owns Safe1, Safe1 owns Safe2, Safe2 owns Safe3. Add a delegate
-        for Safe2 (delegator) in Safe3 (safe).
+        End-to-end: EOA owns Safe1, Safe1 owns Safe2, Safe2 owns Safe3.
+
+        Add a delegate for Safe2 (delegator) in Safe3 (safe).
 
         Signatures are collected through ``/safe-messages/`` on Safe2 (one
         ``CONTRACT_SIGNATURE`` confirmation by Safe1, whose payload is the EOA's
@@ -853,8 +852,9 @@ class TestMessageViews(SafeTestCaseMixin, APITestCase):
 
 class TestBannedSafeViews(SafeTestCaseMixin, APITestCase):
     """
-    Isolates the behavior for banned Safes (``SafeContract.banned``), which
-    must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
+    Isolates the behavior for banned Safes (``SafeContract.banned``).
+
+    They must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
     endpoint
     """
 

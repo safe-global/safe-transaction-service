@@ -5,6 +5,7 @@ from collections.abc import Iterator, Sequence
 from logging import getLogger
 from typing import NamedTuple
 
+from django.conf import settings
 from django.db.models import BinaryField, QuerySet
 from django.db.models.functions import Cast
 from django.db.models.query import EmptyQuerySet
@@ -50,8 +51,6 @@ class Erc20EventsIndexerProvider:
 
     @classmethod
     def get_new_instance(cls) -> Erc20EventsIndexer:
-        from django.conf import settings
-
         return Erc20EventsIndexer(
             EthereumClient(settings.ETHEREUM_NODE_URL),
             eth_erc20_load_addresses_chunk_size=settings.ETH_ERC20_LOAD_ADDRESSES_CHUNK_SIZE,
@@ -91,6 +90,8 @@ class Erc20EventsIndexer(EventsIndexer):
     @property
     def contract_events(self) -> list[ContractEvent]:
         """
+        Get the events to listen to.
+
         :return: Web3 ContractEvent to listen to
         """
         return []  # Use custom function to get transfer events
@@ -116,14 +117,13 @@ class Erc20EventsIndexer(EventsIndexer):
         to_block_number: int,
     ) -> list[LogReceipt]:
         """
-        Override function to call custom `get_total_transfer_history` function
+        Override function to call custom `get_total_transfer_history` function.
 
         :param addresses:
         :param from_block_number:
         :param to_block_number:
         :return:
         """
-
         # If not too many addresses are provided it's alright to do the filtering in the RPC server
         # Otherwise, get all the ERC20/721 events and filter them here
         parameter_addresses = (
@@ -157,12 +157,11 @@ class Erc20EventsIndexer(EventsIndexer):
 
     def _process_decoded_element(self, decoded_element: EventData) -> None:
         """
-        Not used as `process_elements` is redefined using custom processors
+        Not used as `process_elements` is redefined using custom processors.
 
         :param decoded_element:
         :return:
         """
-        pass
 
     def events_to_erc20_transfer(
         self, log_receipts: Sequence[EventData]
@@ -198,6 +197,8 @@ class Erc20EventsIndexer(EventsIndexer):
 
     def _get_safe_addresses_for_membership(self) -> set[bytes]:
         """
+        Get the monitored Safe addresses held in memory.
+
         :return: The full set of monitored Safe addresses held in memory, loading it from
             database if the address cache is not populated yet (``process_elements`` invoked
             outside the normal indexing cycle, e.g. when reindexing)
@@ -219,7 +220,7 @@ class Erc20EventsIndexer(EventsIndexer):
         self, log_receipts: Sequence[EventData]
     ) -> list[TokenTransfer]:
         """
-        Process all events found by `find_relevant_elements`
+        Process all events found by `find_relevant_elements`.
 
         :param log_receipts: Events to store in database
         :return: List of `TokenTransfer` already stored in database
@@ -273,11 +274,11 @@ class Erc20EventsIndexer(EventsIndexer):
 
     def get_almost_updated_addresses(self, current_block_number: int) -> set[bytes]:
         """
+        Get the monitored addresses that are almost updated.
 
         :param current_block_number:
         :return: Monitored addresses to be processed
         """
-
         logger.debug("%s: Retrieving monitored addresses", self.__class__.__name__)
 
         last_checked: datetime.datetime | None
@@ -337,6 +338,8 @@ class Erc20EventsIndexer(EventsIndexer):
 
     def get_monitored_addresses(self) -> set[bytes]:
         """
+        Get every monitored Safe address.
+
         :return: Every monitored Safe address as raw 20-byte values (no keccak),
             matching how the set is held in memory (see ``get_almost_updated_addresses``)
         """
@@ -349,6 +352,8 @@ class Erc20EventsIndexer(EventsIndexer):
 
     def get_not_updated_addresses(self, current_block_number: int) -> EmptyQuerySet:
         """
+        Get the monitored addresses that are not updated.
+
         :param current_block_number:
         :return: Monitored addresses to be processed
         """
@@ -358,6 +363,8 @@ class Erc20EventsIndexer(EventsIndexer):
         self, addresses: set[ChecksumAddress] | None = None
     ) -> int | None:
         """
+        Get the block number to resume indexing from.
+
         :param addresses:
         :return: `block_number` to resume indexing from using `IndexingStatus` table
         """

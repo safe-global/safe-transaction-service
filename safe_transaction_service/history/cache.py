@@ -22,9 +22,7 @@ from safe_transaction_service.utils.redis import get_redis, logger
 
 
 class CacheSafeTxsView:
-    """
-    A generic caching class for managing cached responses from transactions endpoints.
-    """
+    """A generic caching class for managing cached responses from transactions endpoints."""
 
     # Cache tags
     LIST_MULTISIGTRANSACTIONS_VIEW_CACHE_KEY = "multisigtransactionsview"
@@ -39,7 +37,7 @@ class CacheSafeTxsView:
     @cached_property
     def cache_name(self) -> str:
         """
-        Calculate the cache_name from the cache_tag and address
+        Calculate the cache_name from the cache_tag and address.
 
         :param cache_tag:
         :param address:
@@ -50,6 +48,7 @@ class CacheSafeTxsView:
     @cached_property
     def enabled(self) -> bool:
         """
+        Check if the cache is enabled.
 
         :return: True if cache is enabled False otherwise
         """
@@ -57,7 +56,7 @@ class CacheSafeTxsView:
 
     def get_cache_data(self, cache_path: str) -> str | None:
         """
-        Return the cache for the provided cache_path
+        Return the cache for the provided cache_path.
 
         :param cache_path:
         :return:
@@ -70,7 +69,7 @@ class CacheSafeTxsView:
 
     def set_cache_data(self, cache_path: str, data: str, timeout: int):
         """
-        Set a cache for provided data with the provided timeout
+        Set a cache for provided data with the provided timeout.
 
         :param cache_path:
         :param data:
@@ -88,7 +87,7 @@ class CacheSafeTxsView:
 
     def remove_cache(self):
         """
-        Remove cache key stored in redis for the provided parameters
+        Remove cache key stored in redis for the provided parameters.
 
         :param cache_name:
         :return:
@@ -103,8 +102,8 @@ def cache_txs_view_for_address(
     timeout: int = settings.CACHE_VIEW_DEFAULT_TIMEOUT,
 ):
     """
-    Custom cache decorator that caches the view response.
-    This decorator caches the response of a view function for a specified timeout.
+    Cache the response of a view function for a specified timeout.
+
     It allows you to cache the response based on a unique cache name, which can
     be used for invalidating.
 
@@ -139,12 +138,11 @@ def cache_txs_view_for_address(
 
             # Get response from the view
             response = view_func(request, *args, **kwargs)
-            if response.status_code == 200:
-                # Just store success responses and if cache is enabled with DEFAULT_CACHE_PAGE_TIMEOUT > 0
-                if cache_txs_view:
-                    cache_txs_view.set_cache_data(
-                        cache_path, json.dumps(response.data), timeout
-                    )
+            # Just store success responses and if cache is enabled with DEFAULT_CACHE_PAGE_TIMEOUT > 0
+            if response.status_code == 200 and cache_txs_view:
+                cache_txs_view.set_cache_data(
+                    cache_path, json.dumps(response.data), timeout
+                )
 
             return response
 
@@ -197,9 +195,10 @@ def get_cache_view_tag_and_addresses(
 
 def remove_cache_views(cache_names: Collection[str]) -> None:
     """
-    Remove the provided cached views with a single Redis call. Never raises:
-    it runs inside model signals, and a cache backend failure must not break
-    the write that triggered it (entries expire by TTL anyway).
+    Remove the provided cached views with a single Redis call.
+
+    Never raises: it runs inside model signals, and a cache backend failure must not
+    break the write that triggered it (entries expire by TTL anyway).
 
     :param cache_names: Cache keys as built by ``CacheSafeTxsView.cache_name``
     :return:
@@ -209,7 +208,7 @@ def remove_cache_views(cache_names: Collection[str]) -> None:
     logger.debug("Removing all the cache for %s", cache_names)
     try:
         get_redis().unlink(*cache_names)
-    except Exception:
+    except Exception:  # noqa: BLE001
         logger.warning("Could not remove the cache for %s", cache_names, exc_info=True)
 
 
@@ -217,11 +216,12 @@ def remove_cache_view_for_addresses(
     cache_tag: str, addresses: list[ChecksumAddress]
 ) -> None:
     """
-    Remove the cached views for the provided cache_tag and addresses. With no
-    transaction open the removal is immediate. Inside a transaction the cache
-    only becomes wrong at commit — concurrent readers must keep seeing the
-    pre-commit data it holds until then — so the keys are accumulated on the
-    connection and removed together on commit with a single Redis call.
+    Remove the cached views for the provided cache_tag and addresses.
+
+    With no transaction open the removal is immediate. Inside a transaction the cache
+    only becomes wrong at commit — concurrent readers must keep seeing the pre-commit
+    data it holds until then — so the keys are accumulated on the connection and removed
+    together on commit with a single Redis call.
 
     :param cache_tag:
     :param addresses:
@@ -241,6 +241,8 @@ def remove_cache_view_for_addresses(
 
 def _remove_pending_cache_invalidations() -> None:
     """
+    Remove the cache keys accumulated by the transaction.
+
     ``on_commit`` callback registered by ``remove_cache_view_for_addresses``
     for every cache-invalidating write of a transaction: the first one to run
     removes every cache key the transaction accumulated with a single Redis

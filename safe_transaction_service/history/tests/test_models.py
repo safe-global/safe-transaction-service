@@ -153,8 +153,10 @@ class TestIndexingStatus(TestCase):
 
     def test_advance_erc20_721_indexing_status(self):
         """
-        The indexing block number moves forward, unless a reorg rewound it
-        below the block number the indexing run started from.
+        The indexing block number moves forward, unless a reorg rewound it.
+
+        A rewind counts when it goes below the block number the indexing run started
+        from.
         """
         IndexingStatus.objects.set_erc20_721_indexing_status(2)
 
@@ -176,9 +178,10 @@ class TestIndexingStatus(TestCase):
 
     def test_advance_erc20_721_indexing_status_never_moves_backwards(self):
         """
-        Two overlapping indexing runs start from the same block. The run that
-        scanned a smaller range finishes last and must not move the indexing
-        block number backwards.
+        Two overlapping indexing runs start from the same block.
+
+        The run that scanned a smaller range finishes last and must not move the
+        indexing block number backwards.
         """
         start_block_number = 1_000
         IndexingStatus.objects.set_erc20_721_indexing_status(start_block_number)
@@ -211,9 +214,7 @@ class TestIndexingStatus(TestCase):
         )
 
     def test_rewind_erc20_721_indexing_status(self):
-        """
-        Rewind moves the indexing block number backwards, but never forwards.
-        """
+        """Rewind moves the indexing block number backwards, but never forwards."""
         IndexingStatus.objects.set_erc20_721_indexing_status(100)
 
         self.assertEqual(IndexingStatus.objects.rewind_erc20_721_indexing_status(50), 1)
@@ -757,9 +758,7 @@ class TestInternalTx(TestCase):
         self.assertEqual(InternalTx.objects.can_be_decoded().count(), 0)
 
     def test_internal_txs_bulk(self):
-        """
-        This is the same for every bulk_insert
-        """
+        """Same for every bulk_insert."""
         internal_txs = [InternalTxFactory() for _ in range(5)]
         for internal_tx in internal_txs:
             internal_tx.pk = None
@@ -1488,9 +1487,11 @@ class TestMultisigConfirmations(TestCase):
     @mock.patch.object(QueueService, "send_events")
     def test_get_or_create_for_transaction(self, send_events_mock: MagicMock):
         """
-        Unbound confirmations of the owners are replaced by new confirmations bound
-        to the transaction, whatever Safe they were made on. The transaction
-        becomes trusted and is published, as with any new confirmation
+        Unbound confirmations of the owners are replaced by new confirmations.
+
+        The new confirmations are bound to the transaction, whatever Safe the old ones
+        were made on. The transaction becomes trusted and is published, as with any
+        new confirmation
         """
         multisig_tx = MultisigTransactionFactory(ethereum_tx=None, trusted=False)
         safe_tx_hash = multisig_tx.safe_tx_hash

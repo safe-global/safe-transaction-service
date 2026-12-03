@@ -43,12 +43,11 @@ class HexField(forms.CharField):
 
 def clean_receipt_log(receipt_log: LogReceipt) -> dict[str, Any] | None:
     """
-    Clean receipt log and make them JSON compliant
+    Clean receipt log and make them JSON compliant.
 
     :param receipt_log:
     :return:
     """
-
     parsed_log = {
         "address": receipt_log["address"],
         "data": to_0x_hex_str(receipt_log["data"]),
@@ -74,6 +73,8 @@ def validate_url(url: str) -> None:
 
 def get_url_origin(url: str | None) -> str | None:
     """
+    Get the origin of a url.
+
     :param url: Url that can contain credentials in userinfo, path or query
     :return: ``scheme://host[:port]`` of ``url``, or ``None`` if ``url`` is empty
     """

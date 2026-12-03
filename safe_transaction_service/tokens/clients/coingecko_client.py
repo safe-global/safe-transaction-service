@@ -76,3 +76,4 @@ class CoingeckoClient(BaseHTTPClient):
         token_info = self.get_token_info(token_address)
         if token_info:
             return token_info["image"]["large"]
+        return None

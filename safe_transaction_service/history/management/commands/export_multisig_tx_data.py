@@ -28,21 +28,7 @@ class Command(BaseCommand):
             with open(file_name, "w") as f:
                 decoder = get_db_tx_decoder()
                 f.write(
-                    "|".join(
-                        [
-                            "Execution date",
-                            "tx-hash",
-                            "safe-address",
-                            "gas_price",
-                            "gas_limit",
-                            "gas_used",
-                            "to",
-                            "failed",
-                            "origin",
-                            "decodedData",
-                        ]
-                    )
-                    + "\n"
+                    "Execution date|tx-hash|safe-address|gas_price|gas_limit|gas_used|to|failed|origin|decodedData\n"
                 )
                 for m in queryset.select_related("ethereum_tx__block"):
                     ethereum_tx = m.ethereum_tx

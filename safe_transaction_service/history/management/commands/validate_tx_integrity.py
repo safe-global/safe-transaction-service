@@ -19,6 +19,8 @@ class Command(BaseCommand):
 
     def get_queue_for_every_safe(self) -> list[bytes]:
         """
+        Get the Safes with pending transactions.
+
         :return: Pending safes to execute
         """
         query = (
@@ -40,6 +42,8 @@ class Command(BaseCommand):
 
     def validate_safe_tx_hash(self, multisig_transaction: MultisigTransaction) -> bool:
         """
+        Check the stored ``safe_tx_hash`` of a transaction.
+
         :param multisig_transaction:
         :return: `True` if database safe_tx_hash matches the calculated one, `False` otherwise
         """
@@ -64,6 +68,8 @@ class Command(BaseCommand):
         multisig_transaction: MultisigTransaction,
     ) -> bool:
         """
+        Check the stored owner of a confirmation.
+
         :param multisig_confirmation:
         :param multisig_transaction:
         :return: `True` if database confirmation owner matches the calculated one from the signature, `False` otherwise
@@ -75,6 +81,7 @@ class Command(BaseCommand):
                 safe_signature.is_valid(self.ethereum_client, multisig_transaction.safe)
                 and safe_signature.owner == multisig_confirmation.owner
             )
+        return False
 
     def handle(self, *args, **options):
         safe_tx_hashes = self.get_queue_for_every_safe()

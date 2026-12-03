@@ -28,8 +28,8 @@ class Command(BaseCommand):
         no_prompt = options["no_prompt"]
         ethereum_client = get_auto_ethereum_client()
 
-        for token_address in tokens:
-            token_address = fast_to_checksum_address(token_address)
+        for raw_token_address in tokens:
+            token_address = fast_to_checksum_address(raw_token_address)
             try:
                 token = Token.objects.get(address=token_address)
                 self.stdout.write(

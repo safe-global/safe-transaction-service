@@ -10,7 +10,7 @@ import gevent.socket
 
 class FixedSizeDict(dict):
     """
-    Fixed size dictionary to be used as an LRU cache
+    Fixed size dictionary to be used as an LRU cache.
 
     Dictionaries are guaranteed to be insertion sorted from Python 3.7 onwards
     """
@@ -21,13 +21,14 @@ class FixedSizeDict(dict):
 
     def __setitem__(self, key, value):
         dict.__setitem__(self, key, value)
-        if self._maxlen > 0:
-            if len(self) > self._maxlen:
-                self.pop(next(iter(self)))
+        if self._maxlen > 0 and len(self) > self._maxlen:
+            self.pop(next(iter(self)))
 
 
 def chunks(elements: list[Any], n: int) -> Iterable[Any]:
     """
+    Split a list in chunks.
+
     :param elements: List
     :param n: Number of elements per chunk
     :return: Yield successive n-sized chunks from l
@@ -38,7 +39,7 @@ def chunks(elements: list[Any], n: int) -> Iterable[Any]:
 
 def chunks_iterable(iterable: Iterable[Any], n: int) -> Iterable[Iterable[Any]]:
     """
-    Same as `chunks`, but for iterables
+    Split an iterable in chunks, like `chunks`.
 
     :param iterable:
     :param n:
@@ -62,6 +63,8 @@ def parse_boolean_query_param(value: bool | str | int) -> bool:
 
 def datetime_to_str(value: datetime.datetime) -> str:
     """
+    Convert a datetime to an ISO 8601 string.
+
     :param value: `datetime.datetime` value
     :return: ``ISO 8601`` date with ``Z`` format
     """

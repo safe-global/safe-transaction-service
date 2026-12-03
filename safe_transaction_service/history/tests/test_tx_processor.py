@@ -518,9 +518,10 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
         is_indexed_from_traces: bool,
     ) -> None:
         """
-        Process an ``approveHash`` called by ``owner`` on ``safe_address``, built like
-        the L1 trace indexer (owner taken from the previous trace) or like the L2
-        event indexer (owner in the event arguments)
+        Process an ``approveHash`` called by ``owner`` on ``safe_address``.
+
+        It is built like the L1 trace indexer (owner taken from the previous trace) or
+        like the L2 event indexer (owner in the event arguments)
         """
         if is_indexed_from_traces:
             approve_hash_decoded_tx = InternalTxDecodedFactory(
@@ -563,9 +564,10 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
         is_proposed_first: bool,
     ) -> MultisigTransaction:
         """
-        Store an untrusted proposal for ``tx_safe_address`` and process an
-        ``approveHash`` of its hash by ``owner`` on ``approving_safe_address``,
-        in the given order
+        Store an untrusted proposal and process an ``approveHash`` of its hash.
+
+        The proposal is for ``tx_safe_address``, and the ``approveHash`` is called by
+        ``owner`` on ``approving_safe_address``. Both are done in the given order
 
         :return: The proposal, read again from the database
         """
@@ -597,10 +599,10 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
-        ``approveHash`` called on Safe A with the hash of an untrusted proposal for
-        Safe B is not bound to the proposal, whatever arrives first and even if the
-        approving owner is an owner of B. The proposal stays untrusted and no
-        PENDING_MULTISIG_TRANSACTION is sent
+        ``approveHash`` called on Safe A for a proposal of Safe B is not bound to it.
+
+        This holds whatever arrives first and even if the approving owner is an owner
+        of B. The proposal stays untrusted and no PENDING_MULTISIG_TRANSACTION is sent
         """
         for is_indexed_from_traces, is_proposed_first in itertools.product(
             (True, False), repeat=2
@@ -643,9 +645,9 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
-        ``approveHash`` called on Safe B with the hash of an untrusted proposal for B
-        is bound to the proposal, which becomes trusted and is published, whatever
-        arrives first
+        ``approveHash`` called on Safe B for a proposal of B is bound to it.
+
+        The untrusted proposal becomes trusted and is published, whatever arrives first
         """
         for is_indexed_from_traces, is_proposed_first in itertools.product(
             (True, False), repeat=2
@@ -681,8 +683,10 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
 
     def test_approve_hash_replaces_confirmation_made_on_another_safe(self):
         """
-        A confirmation of the owner made on another Safe for the same hash does not
-        block the owner's ``approveHash`` on the transaction's Safe
+        A confirmation made on another Safe does not block the owner's ``approveHash``.
+
+        The confirmation is of the same owner, for the same hash, and the
+        ``approveHash`` is on the transaction's Safe
         """
         owner = Account.create().address
         safe_status = SafeLastStatusFactory(owners=[owner])
@@ -708,8 +712,9 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
 
     def test_approve_hash_links_ethereum_tx_only_for_transaction_safe(self):
         """
-        An ``approveHash`` links its ethereum tx to an existing confirmation of the
-        owner only when it is made on the transaction's Safe
+        ``approveHash`` links its ethereum tx to an existing confirmation of the owner.
+
+        It does it only when it is made on the transaction's Safe
         """
         owner = Account.create().address
         safe_status = SafeLastStatusFactory(owners=[owner])
@@ -742,8 +747,9 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
 
     def test_exec_transaction_replaces_confirmation_made_on_another_safe(self):
         """
-        A confirmation of a signer made on another Safe for the executed hash is
-        replaced by the confirmation of the execution signature
+        A signer's confirmation made on another Safe for the executed hash is replaced.
+
+        The confirmation of the execution signature replaces it
         """
         exec_decoded_tx = InternalTxDecodedFactory(
             function_name="execTransaction", internal_tx__value=0
@@ -1337,9 +1343,7 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
 
     @mock.patch.object(QueueService, "send_events")
     def test_tx_processor_config_changes_send_events(self, send_events_mock: MagicMock):
-        """
-        Config changes of a batch are sent in a single publish, in order.
-        """
+        """Config changes of a batch are sent in a single publish, in order."""
         owner = Account.create().address
         new_owner = Account.create().address
         safe_last_status = SafeLastStatusFactory(owners=[owner], threshold=1)
@@ -1399,9 +1403,7 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
     def test_tx_processor_config_change_without_threshold_sends_event(
         self, send_events_mock: MagicMock
     ):
-        """
-        An owner added without threshold (L2) sends only ``ADDED_OWNER``.
-        """
+        """An owner added without threshold (L2) sends only ``ADDED_OWNER``."""
         # L2: `AddedOwner` is decoded without threshold, `ChangedThreshold` comes
         # as a separate event
         owner = Account.create().address
@@ -1434,9 +1436,7 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
     def test_tx_processor_failed_config_change_sends_no_event(
         self, send_events_mock: MagicMock
     ):
-        """
-        A config change that cannot be applied sends no event.
-        """
+        """A config change that cannot be applied sends no event."""
         owner = Account.create().address
         safe_last_status = SafeLastStatusFactory(owners=[owner], threshold=1)
         safe_address = safe_last_status.address
@@ -1454,14 +1454,16 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
         )
         module = enable_module_tx.arguments["module"]
 
-        with self.captureOnCommitCallbacks(execute=True):
-            with self.assertLogs(
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertLogs(
                 "safe_transaction_service.history.indexers.tx_processor",
                 level="ERROR",
-            ):
-                results = self.tx_processor.process_decoded_transactions(
-                    [failing_remove_owner_tx, enable_module_tx]
-                )
+            ),
+        ):
+            results = self.tx_processor.process_decoded_transactions(
+                [failing_remove_owner_tx, enable_module_tx]
+            )
 
         self.assertEqual(results, [False, True])
         send_events_mock.assert_called_once_with(
@@ -1482,9 +1484,7 @@ class TestSafeTxProcessor(SafeTestCaseMixin, TestCase):
     def test_tx_processor_old_config_change_sends_no_event(
         self, send_events_mock: MagicMock
     ):
-        """
-        Config changes older than the event window send no event.
-        """
+        """Config changes older than the event window send no event."""
         safe_last_status = SafeLastStatusFactory(threshold=1)
         change_threshold_tx = InternalTxDecodedFactory(
             function_name="changeThreshold",

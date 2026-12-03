@@ -108,7 +108,7 @@ class TestCommands(TestCase):
         # Mock is contract to return True in case of provided address is equal to MultiSend v1.4.1 address
         mulsisend_address = "0x38869bf66a61cF6bDB996A6aE40D5853Fd43B526"
         mock_is_contract.side_effect = lambda contract_address: (
-            True if contract_address == mulsisend_address else False
+            contract_address == mulsisend_address
         )
         call_command(command, stdout=buf)
         self.assertEqual(Contract.objects.count(), 1)

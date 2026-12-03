@@ -3,6 +3,8 @@ from collections.abc import Sequence
 from functools import cached_property
 from logging import getLogger
 
+from django.conf import settings
+
 from safe_eth.eth import EthereumClient
 from safe_eth.eth.constants import NULL_ADDRESS
 from safe_eth.eth.contracts import (
@@ -29,8 +31,6 @@ class ProxyFactoryIndexerProvider:
 
     @classmethod
     def get_new_instance(cls) -> ProxyFactoryIndexer:
-        from django.conf import settings
-
         return ProxyFactoryIndexer(EthereumClient(settings.ETHEREUM_NODE_URL))
 
     @classmethod
@@ -88,12 +88,13 @@ class ProxyFactoryIndexer(EventsIndexer):
                 address=contract_address,
                 ethereum_tx_id=decoded_element["transactionHash"],
             )
+        return None
 
     def process_elements(
         self, log_receipts: Sequence[LogReceipt]
     ) -> list[SafeContract]:
         """
-        Process all logs
+        Process all logs.
 
         :param log_receipts: Iterable of Events fetched using `web3.eth.getLogs`
         :return: List of `SafeContract` already stored in database

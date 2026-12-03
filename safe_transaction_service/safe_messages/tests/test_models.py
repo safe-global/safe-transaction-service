@@ -43,14 +43,16 @@ class TestSafeMessage(SafeTestCaseMixin, TestCase):
                 "Safe Message 0xbabb22f5c02a24db447b8f0136d6e26bb58cd6d068ebe8ab25c2221cfdf53e18 - {'types': {'EIP...",
             ),
         ]:
-            with self.subTest(input=input):
-                with mock.patch(
+            with (
+                self.subTest(input=input),
+                mock.patch(
                     "safe_eth.safe.safe.Safe.domain_separator",
                     return_value=mock_domain_separator,
                     new_callable=PropertyMock,
-                ):
-                    safe_message = SafeMessageFactory(safe=safe_address, message=input)
-                    self.assertEqual(str(safe_message), expected)
+                ),
+            ):
+                safe_message = SafeMessageFactory(safe=safe_address, message=input)
+                self.assertEqual(str(safe_message), expected)
 
     def test_factory(self):
         # 0x63EB7d344c819caAC85bAa1C28cC4C2c08776495
@@ -147,6 +149,8 @@ class TestSafeMessage(SafeTestCaseMixin, TestCase):
 
     def test_build_eip1271_signature_with_contract_signature(self):
         """
+        Build an EIP-1271 signature with a nested ``CONTRACT_SIGNATURE``.
+
         Cover the case the naive `build_signature` cannot: a confirmation whose owner is
         itself a Safe (nested EIP-1271). The wrapped blob must keep GS021 happy — every
         inner `CONTRACT_SIGNATURE` static must point to an offset ``>= n_signatures * 65``.

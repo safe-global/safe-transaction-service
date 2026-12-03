@@ -24,9 +24,7 @@ class TestSafeContractAdmin(TestCase):
         return super().setUp()
 
     def test_unfiltered_lookup(self) -> None:
-        """
-        The changelist without filters returns every Safe.
-        """
+        """The changelist without filters returns every Safe."""
         request = self.request_factory.get("/")
         request.user = self.superuser
 
@@ -38,9 +36,7 @@ class TestSafeContractAdmin(TestCase):
         )
 
     def test_banned_filter_lookup(self) -> None:
-        """
-        The `banned` filter returns only the Safes with that value.
-        """
+        """The `banned` filter returns only the Safes with that value."""
         request = self.request_factory.get("/", {"banned__exact": "1"})
         request.user = self.superuser
         changelist = self.safe_contract_admin.get_changelist_instance(request)

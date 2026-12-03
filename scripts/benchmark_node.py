@@ -10,13 +10,13 @@ from safe_eth.eth import EthereumClient
 def timing(function: str = ""):
     start = time.time()
     yield
-    print(function, "Elapsed:", time.time() - start)
+    print(function, "Elapsed:", time.time() - start)  # noqa: T201
 
 
 if __name__ == "__main__":
     from gevent import monkey
 
-    monkey.patch_all()  # noqa
+    monkey.patch_all()
     pool = Pool(200)
     e = EthereumClient("http://localhost:8545")
     blocks_to_fetch = list(range(12773522 - 10000, 12773522))

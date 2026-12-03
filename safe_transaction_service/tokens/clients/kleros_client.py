@@ -21,6 +21,8 @@ class KlerosToken:
 
 class KlerosClient:
     """
+    Client for the Kleros token list.
+
     https://github.com/kleros/kleros-interaction/blob/master/contracts/standard/permission/ArbitrableTokenList.sol
     https://github.com/kleros/t2cr-badges-example/blob/master/docs/deep-dive.md
     """
@@ -40,9 +42,11 @@ class KlerosClient:
 
     def get_token_ids(self) -> Sequence[bytes]:
         """
-        /** @dev Return the values of the tokens the query finds. This function is O(n), where n is the number
-        of tokens. This could exceed the gas limit, therefore this function should only be used for interface
-        display and not by other contracts.
+        /** @dev Return the values of the tokens the query finds.
+
+        This function is O(n), where n is the number of tokens. This could exceed the gas limit, therefore
+        this function should only be used for interface display and not by other contracts.
+
              *  @param _cursor The ID of the token from which to start iterating. To start from either the oldest
              or newest item.
              *  @param _count The number of tokens to return.
@@ -62,8 +66,8 @@ class KlerosClient:
         """
         token_count = self.get_token_count()
         token_ids: list[bytes]
-        has_more: bool
-        token_ids, has_more = self.kleros_contract.functions.queryTokens(
+        _has_more: bool
+        token_ids, _has_more = self.kleros_contract.functions.queryTokens(
             HexBytes("0" * 64),  # bytes32
             token_count,
             [

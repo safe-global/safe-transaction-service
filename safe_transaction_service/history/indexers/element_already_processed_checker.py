@@ -11,9 +11,7 @@ logger = getLogger(__name__)
 
 
 class ElementAlreadyProcessedChecker:
-    """
-    Keeps a cache of already processed transactions and events
-    """
+    """Keeps a cache of already processed transactions and events."""
 
     def __init__(self):
         self._processed_element_cache = FixedSizeDict(maxlen=40_000)  # Around 3MiB
@@ -33,6 +31,8 @@ class ElementAlreadyProcessedChecker:
         self, tx_hash: HexStr | bytes, block_hash: HexStr | bytes | None, index: int = 0
     ) -> bool:
         """
+        Check if the element was already processed.
+
         :param tx_hash:
         :param block_hash:
         :param index: Only for events
@@ -45,7 +45,7 @@ class ElementAlreadyProcessedChecker:
         self, tx_hash: HexStr | bytes, block_hash: HexStr | bytes | None, index: int = 0
     ) -> bool:
         """
-        Mark element as processed if it is not already marked
+        Mark element as processed if it is not already marked.
 
         :param tx_hash:
         :param block_hash:

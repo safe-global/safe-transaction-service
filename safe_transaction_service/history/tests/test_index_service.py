@@ -367,10 +367,7 @@ class TestIndexService(EthereumTestCaseMixin, TestCase):
         )
 
     def test_fix_out_of_order_l2(self):
-        """
-        On L2 the nonce comes from the Safe events, so executed multisig
-        transactions are not reset
-        """
+        """On L2 the nonce comes from the Safe events, so executed multisig transactions are not reset."""
         index_service: IndexService = self.index_service
         safe_status = SafeStatusFactory()
         safe_address = safe_status.address
@@ -393,10 +390,7 @@ class TestIndexService(EthereumTestCaseMixin, TestCase):
             self.assertIsNotNone(multisig_tx.ethereum_tx_id)
 
     def test_fix_out_of_order_marks_decoded_txs_not_processed(self):
-        """
-        Only the decoded txs of the Safe from the out of order timestamp are
-        marked as not processed
-        """
+        """Only the decoded txs of the Safe from the out of order timestamp are marked as not processed."""
         index_service: IndexService = self.index_service
         safe_address = Account.create().address
         out_of_order_block_timestamp = timezone.now()
@@ -443,6 +437,8 @@ class TestIndexService(EthereumTestCaseMixin, TestCase):
 
     def test_fix_out_of_order_late_exec_transaction(self):
         """
+        A late ``execTransaction`` leaves one executed multisig transaction per ethereum tx.
+
         An `execTransaction` indexed after newer ones were processed (e.g. a trace
         missed by the node and found by a reindex) must leave one executed multisig
         transaction per ethereum tx, with the nonces of the chain

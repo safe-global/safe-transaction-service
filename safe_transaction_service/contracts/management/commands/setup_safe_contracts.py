@@ -21,7 +21,8 @@ TRUSTED_FOR_DELEGATE_CALL = [
 
 def generate_safe_contract_display_name(contract_name: str, version: str) -> str:
     """
-    Generates the display name for Safe contract.
+    Generate the display name for Safe contract.
+
     Append Safe at the beginning if the contract name doesn't contain Safe word and append the contract version at the end.
 
     :param contract_name:
@@ -70,7 +71,7 @@ class Command(BaseCommand):
         logo_path = options["logo_path"]
         ethereum_client = get_auto_ethereum_client()
         chain_id = ethereum_client.get_chain_id()
-        logo_file = File(open(logo_path, "rb"))
+        logo_file = File(open(logo_path, "rb"))  # noqa: SIM115
         if not safe_version:
             versions = list(safe_deployments.keys())
         elif safe_version in safe_deployments:
@@ -104,7 +105,7 @@ class Command(BaseCommand):
                 chain_deployments, queryset, force_update_contracts, logo_file
             )
         else:
-            logger.warning(f"No deployment was found for the network {chain_id}")
+            logger.warning("No deployment was found for the network %s", chain_id)
 
     @staticmethod
     def _get_deployments_by_chain_and_version(
@@ -154,9 +155,7 @@ class Command(BaseCommand):
         force_update_contracts: bool,
         logo_file: File,
     ) -> None:
-        """
-        Create or update contracts from given deployments list.
-        """
+        """Create or update contracts from given deployments list."""
         for version, contract_name, contract_address in deployments:
             display_name = generate_safe_contract_display_name(contract_name, version)
             contract, created = queryset(

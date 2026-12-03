@@ -315,16 +315,20 @@ class GoogleOIDCMiddlewareTest(SimpleTestCase):
     def test_falsy_sso_client_id_raises_on_init(self):
         get_response = MagicMock()
         for falsy_value in (None, ""):
-            with self.subTest(sso_client_id=falsy_value):
-                with override_settings(SSO_CLIENT_ID=falsy_value):
-                    with self.assertRaises(ImproperlyConfigured):
-                        GoogleOIDCMiddleware(get_response)
+            with (
+                self.subTest(sso_client_id=falsy_value),
+                override_settings(SSO_CLIENT_ID=falsy_value),
+                self.assertRaises(ImproperlyConfigured),
+            ):
+                GoogleOIDCMiddleware(get_response)
 
     def test_falsy_sso_hosted_domain_raises_on_init(self):
         get_response = MagicMock()
-        with override_settings(SSO_HOSTED_DOMAIN=""):
-            with self.assertRaises(ImproperlyConfigured):
-                GoogleOIDCMiddleware(get_response)
+        with (
+            override_settings(SSO_HOSTED_DOMAIN=""),
+            self.assertRaises(ImproperlyConfigured),
+        ):
+            GoogleOIDCMiddleware(get_response)
 
 
 class CustomRemoteUserBackendTest(SimpleTestCase):

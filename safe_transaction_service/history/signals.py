@@ -53,6 +53,7 @@ def bind_confirmation(
 ) -> None:
     """
     When a `MultisigConfirmation` is saved, it tries to bind it to an existing `MultisigTransaction`, and the opposite.
+
     A bound `MultisigTransaction` becomes trusted. Events are not published for untrusted transactions, so when a
     pending transaction becomes trusted its `PENDING_MULTISIG_TRANSACTION` event is published here.
 
@@ -63,7 +64,7 @@ def bind_confirmation(
     :return:
     """
     if not created:
-        return None
+        return
 
     if sender == MultisigTransaction:
         updated = MultisigConfirmation.objects.bindable_to_transaction(
@@ -84,7 +85,7 @@ def bind_confirmation(
             instance.multisig_transaction_id or instance.multisig_transaction_hash
         )
         if not safe_tx_hash:
-            return None
+            return
 
         multisig_tx_queryset = MultisigTransaction.objects.filter(
             safe_tx_hash=safe_tx_hash
@@ -98,7 +99,7 @@ def bind_confirmation(
                 .update(multisig_transaction_id=safe_tx_hash)
             )
             if not is_bound:
-                return None
+                return
 
         # Only the first confirmation flips `trusted`, so the conditional update
         # tells whether this confirmation is the one making the tx trusted
@@ -136,7 +137,7 @@ def safe_master_copy_clear_cache(
     **kwargs,
 ) -> None:
     """
-    Clear SafeMasterCopy cache if something is modified
+    Clear SafeMasterCopy cache if something is modified.
 
     :param sender:
     :param instance:
@@ -159,11 +160,12 @@ def _process_event(
     force_publish: bool = False,
 ) -> None:
     """
-    Build the event payloads for the instance and schedule their publication
-    for when the current database transaction is committed, so consumers can
-    never observe an event before the data backing it is visible. Payloads are
-    built eagerly here — inside the transaction — as delete events need the
-    rows that are about to disappear.
+    Build the event payloads for the instance and schedule their publication.
+
+    They are published when the current database transaction is committed, so
+    consumers can never observe an event before the data backing it is visible.
+    Payloads are built eagerly here — inside the transaction — as delete events
+    need the rows that are about to disappear.
 
     :param sender:
     :param instance:
@@ -174,7 +176,7 @@ def _process_event(
     :return:
     """
     if settings.DISABLE_SERVICE_EVENTS:
-        return None
+        return
 
     assert not (created and deleted), (
         "An instance cannot be created and deleted at the same time"
@@ -194,7 +196,7 @@ def _process_event(
             created,
             instance,
         )
-        return None
+        return
 
     logger.debug("Start building payloads for created=%s object=%s", created, instance)
     payloads = build_event_payload(sender, instance, deleted=deleted)
@@ -277,7 +279,7 @@ def add_to_historical_table(
     **kwargs,
 ) -> SafeStatus:
     """
-    Add every `SafeLastStatus` entry to `SafeStatus` historical table
+    Add every `SafeLastStatus` entry to `SafeStatus` historical table.
 
     :param sender:
     :param instance:
