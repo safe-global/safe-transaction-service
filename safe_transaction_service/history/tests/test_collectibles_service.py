@@ -325,7 +325,7 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
 
         # Test ENS (hardcoded)
         get_info_mock.return_value = None
-        ens_token_address = list(ENS_CONTRACTS_WITH_TLD.keys())[0]
+        ens_token_address = next(iter(ENS_CONTRACTS_WITH_TLD.keys()))
         token_info = collectibles_service.get_token_info(ens_token_address)
         self.assertIsNotNone(token_info)
         ens_logo_uri = "/media/tokens/logos/ENS.png"
@@ -365,9 +365,7 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
 
     @mock.patch.object(Erc721Manager, "get_token_uris", autospec=True)
     def test_get_token_uris_value_error(self, get_token_uris_mock: MagicMock):
-        """
-        Test node error when retrieving the uris
-        """
+        """Test node error when retrieving the uris."""
 
         def get_token_uris_fn(
             self, token_addresses_with_token_ids: Sequence[tuple[str, int]]
@@ -449,9 +447,8 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
             "ftp://example.com/token/1",
             "file:///etc/passwd",
         ):
-            with self.subTest(uri=uri):
-                with self.assertRaises(MetadataRetrievalException):
-                    collectibles_service._retrieve_metadata_from_uri(uri)
+            with self.subTest(uri=uri), self.assertRaises(MetadataRetrievalException):
+                collectibles_service._retrieve_metadata_from_uri(uri)
 
     def test_retrieve_metadata_from_malformed_uri(self):
         """URIs that cannot be parsed fail as not retryable."""
@@ -466,9 +463,8 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
             "ipfs:////[::1/x",
             "not-a-uri",
         ):
-            with self.subTest(uri=uri):
-                with self.assertRaises(MetadataRetrievalException):
-                    collectibles_service._retrieve_metadata_from_uri(uri)
+            with self.subTest(uri=uri), self.assertRaises(MetadataRetrievalException):
+                collectibles_service._retrieve_metadata_from_uri(uri)
 
     def test_retrieve_metadata_from_trusted_ipfs_gateway(self):
         """The configured IPFS gateway is reached over http on a non public address."""
@@ -492,14 +488,16 @@ class TestCollectiblesService(EthereumTestCaseMixin, TestCase):
             requests.TooManyRedirects,
             requests.exceptions.InvalidSchema,
         ):
-            with self.subTest(request_error=request_error):
-                with mock.patch.object(
+            with (
+                self.subTest(request_error=request_error),
+                mock.patch.object(
                     collectibles_service.metadata_https_session,
                     "get",
                     side_effect=request_error,
-                ):
-                    with self.assertRaises(MetadataRetrievalException):
-                        collectibles_service._retrieve_metadata_from_uri(uri)
+                ),
+                self.assertRaises(MetadataRetrievalException),
+            ):
+                collectibles_service._retrieve_metadata_from_uri(uri)
 
     @mock.patch(
         "safe_transaction_service.history.services.collectibles_service.CollectiblesService._retrieve_metadata_from_uri"

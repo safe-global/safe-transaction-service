@@ -30,9 +30,7 @@ def get_ddtrace_run(dd_apm_enabled: str | None) -> str:
 
 class TestDatadogTracer(unittest.TestCase):
     def test_true_values_start_ddtrace_run(self):
-        """
-        Every DD_APM_ENABLED value ddtrace reads as true starts the process with ddtrace-run.
-        """
+        """Every DD_APM_ENABLED value ddtrace reads as true starts the process with ddtrace-run."""
         for dd_apm_enabled in (
             "1",
             "true",
@@ -48,9 +46,7 @@ class TestDatadogTracer(unittest.TestCase):
                 self.assertEqual(get_ddtrace_run(dd_apm_enabled), "ddtrace-run")
 
     def test_other_values_start_without_ddtrace_run(self):
-        """
-        Unset, empty, false and unknown DD_APM_ENABLED values start the process without ddtrace-run.
-        """
+        """Unset, empty, false and unknown DD_APM_ENABLED values start the process without ddtrace-run."""
         for dd_apm_enabled in (None, "", "0", "false", "off", "no", "enabled", " true"):
             with self.subTest(dd_apm_enabled=dd_apm_enabled):
                 self.assertEqual(get_ddtrace_run(dd_apm_enabled), "")

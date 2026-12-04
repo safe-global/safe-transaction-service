@@ -1078,10 +1078,7 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
             self.assertEqual(response.data["count_unique_nonce"], 1)
 
     def test_get_multisig_transactions_unique_nonce(self):
-        """
-        Unique nonce should follow the trusted filter
-        """
-
+        """Unique nonce should follow the trusted filter."""
         safe = self.deploy_test_safe()
         safe_address = safe.address
         url = reverse("v2:history:multisig-transactions", args=(safe_address,))
@@ -1424,7 +1421,7 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
         self.assertEqual(len(response.data["confirmations"]), 0)
 
     def test_post_multisig_transactions_publishes_safe_req_id(self):
-        """Events published by a transaction proposal carry the request id"""
+        """Events published by a transaction proposal carry the request id."""
         safe_owner = Account.create()
         safe = self.deploy_test_safe(owners=[safe_owner.address])
         safe_tx = safe.build_multisig_tx(Account.create().address, 1, b"", safe_nonce=0)
@@ -2807,9 +2804,7 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
         self.assertEqual(response.data["results"][0]["transfers"][0]["value"], "0")
 
     def test_all_transactions_duplicated_multisig_tx_view(self):
-        """
-        Test 2 module transactions with the same tx_hash
-        """
+        """Test 2 module transactions with the same tx_hash."""
         safe_address = Account.create().address
         multisig_transaction_1 = MultisigTransactionFactory(safe=safe_address)
         multisig_transaction_2 = MultisigTransactionFactory(
@@ -2837,9 +2832,7 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
         )
 
     def test_all_transactions_duplicated_module_view(self):
-        """
-        Test 2 module transactions with the same tx_hash
-        """
+        """Test 2 module transactions with the same tx_hash."""
         safe_address = Account.create().address
         module_transaction_1 = ModuleTransactionFactory(safe=safe_address)
         module_transaction_2 = ModuleTransactionFactory(
@@ -2866,7 +2859,7 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
         )
 
     def test_owners_view_v2(self):
-        """Test OwnersViewV2 with pagination and all SafeLastStatus fields"""
+        """Test OwnersViewV2 with pagination and all SafeLastStatus fields."""
         invalid_address = "0x2A"
         response = self.client.get(
             reverse("v2:history:owners", args=(invalid_address,))
@@ -2960,7 +2953,7 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
         )
 
     def test_modules_view_v2(self):
-        """Test ModulesViewV2 with pagination and all SafeLastStatus fields"""
+        """Test ModulesViewV2 with pagination and all SafeLastStatus fields."""
         invalid_address = "0x2A"
         response = self.client.get(
             reverse("v2:history:modules", args=(invalid_address,))
@@ -3056,12 +3049,12 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
 
 
 class TestViewsV2V141(TestViewsV2V150):
-    """
-    Test views v2 with Safe v1.4.1 contracts.
-    """
+    """Test views v2 with Safe v1.4.1 contracts."""
 
     def deploy_test_safe(self, *args, **kwargs) -> Safe:
         """
+        Deploy the last available Safe.
+
         :param args:
         :param kwargs:
         :return: Deploy last available Safe
@@ -3070,12 +3063,12 @@ class TestViewsV2V141(TestViewsV2V150):
 
 
 class TestViewsV2V130(TestViewsV2V150):
-    """
-    Test views v2 with Safe v1.3.0 contracts.
-    """
+    """Test views v2 with Safe v1.3.0 contracts."""
 
     def deploy_test_safe(self, *args, **kwargs) -> Safe:
         """
+        Deploy the last available Safe.
+
         :param args:
         :param kwargs:
         :return: Deploy last available Safe
@@ -3085,8 +3078,9 @@ class TestViewsV2V130(TestViewsV2V150):
 
 class TestBannedSafeViews(SafeTestCaseMixin, APITestCase):
     """
-    Isolates the behavior for banned Safes (``SafeContract.banned``), which
-    must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
+    Isolates the behavior for banned Safes (``SafeContract.banned``).
+
+    They must return HTTP 451 Unavailable For Legal Reasons on every Safe-scoped
     endpoint and be excluded from the owners endpoints
     """
 

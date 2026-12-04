@@ -236,6 +236,7 @@ class InternalTxDecodedOfficialListFilter(admin.SimpleListFilter):
                 )  # Just Safes indexed
                 | Q(function_name="setup")  # Safes pending to be indexed
             )
+        return None
 
 
 @admin.register(InternalTxDecoded)
@@ -284,6 +285,7 @@ class MultisigConfirmationListFilter(admin.SimpleListFilter):
             return queryset.exclude(multisig_transaction=None)
         elif self.value() == "NO":
             return queryset.filter(multisig_transaction=None)
+        return None
 
 
 @admin.register(MultisigConfirmation)
@@ -312,6 +314,7 @@ class MultisigConfirmationAdmin(AdvancedAdminSearchMixin, admin.ModelAdmin):
     def block_number(self, obj: MultisigConfirmation) -> int | None:
         if obj.ethereum_tx:
             return obj.ethereum_tx.block_id
+        return None
 
     @admin.display(boolean=True)
     def has_multisig_tx(self, obj: MultisigConfirmation) -> bool:
@@ -333,6 +336,7 @@ class MultisigTransactionExecutedListFilter(admin.SimpleListFilter):
             return queryset.executed()
         elif self.value() == "NO":
             return queryset.not_executed()
+        return None
 
 
 class MultisigTransactionDataListFilter(admin.SimpleListFilter):
@@ -350,6 +354,7 @@ class MultisigTransactionDataListFilter(admin.SimpleListFilter):
             return queryset.with_data()
         elif self.value() == "NO":
             return queryset.without_data()
+        return None
 
 
 class MultisigTransactionAdminForm(forms.ModelForm):
@@ -549,6 +554,7 @@ class SafeStatusModulesListFilter(admin.SimpleListFilter):
             return queryset.filter(**parameters)
         elif self.value() == "NO":
             return queryset.exclude(**parameters)
+        return None
 
 
 @admin.register(SafeLastStatus)

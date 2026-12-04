@@ -58,32 +58,31 @@ logger = get_task_logger(__name__)
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def check_reorgs_task(self) -> int | None:
     """
+    Check for reorgs.
+
     :return: Number of the oldest block with reorg detected. `None` if not reorg found
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            logger.info("Start checking of reorgs")
-            reorg_service: ReorgService = ReorgServiceProvider()
-            reorg_block_number = reorg_service.check_reorgs()
-            if not reorg_block_number:
-                logger.info("No reorg was found")
-                return None
-            logger.warning("Reorg found for block-number=%d", reorg_block_number)
-            # Stopping running tasks is not possible with gevent
-            reorg_service.recover_from_reorg(reorg_block_number)
-            logger.info("Publish reorg event for block-number=%d", reorg_block_number)
-            payload_event = build_reorg_payload(reorg_block_number)
-            queue_service = get_queue_service()
-            queue_service.send_event(payload_event)
-            return reorg_block_number
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        logger.info("Start checking of reorgs")
+        reorg_service: ReorgService = ReorgServiceProvider()
+        reorg_block_number = reorg_service.check_reorgs()
+        if not reorg_block_number:
+            logger.info("No reorg was found")
+            return None
+        logger.warning("Reorg found for block-number=%d", reorg_block_number)
+        # Stopping running tasks is not possible with gevent
+        reorg_service.recover_from_reorg(reorg_block_number)
+        logger.info("Publish reorg event for block-number=%d", reorg_block_number)
+        payload_event = build_reorg_payload(reorg_block_number)
+        queue_service = get_queue_service()
+        queue_service.send_event(payload_event)
+        return reorg_block_number
 
 
 @app.shared_task()
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def check_sync_status_task() -> bool:
-    """
-    Check indexing status of the service
-    """
+    """Check indexing status of the service."""
     if is_service_synced := IndexServiceProvider().is_service_synced():
         logger.info("Service is synced")
     else:
@@ -101,21 +100,20 @@ def check_sync_status_task() -> bool:
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def index_erc20_events_task(self) -> tuple[int, int] | None:
     """
-    Find and process ERC20/721 events for monitored addresses
+    Find and process ERC20/721 events for monitored addresses.
 
     :return: Tuple Number of addresses processed, number of blocks processed
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            logger.info("Start indexing of erc20/721 events")
-            (
-                number_events,
-                number_of_blocks_processed,
-            ) = Erc20EventsIndexerProvider().start()
-            logger.debug(
-                "Indexing of erc20/721 events task processed %d events", number_events
-            )
-            return number_events, number_of_blocks_processed
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        logger.info("Start indexing of erc20/721 events")
+        (
+            number_events,
+            number_of_blocks_processed,
+        ) = Erc20EventsIndexerProvider().start()
+        logger.debug(
+            "Indexing of erc20/721 events task processed %d events", number_events
+        )
+        return number_events, number_of_blocks_processed
 
 
 @app.shared_task(
@@ -127,22 +125,21 @@ def index_erc20_events_task(self) -> tuple[int, int] | None:
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def index_internal_txs_task(self) -> tuple[int, int] | None:
     """
-    Find and process internal txs for monitored addresses
+    Find and process internal txs for monitored addresses.
+
     :return: Tuple of number of addresses processed and number of blocks processed
     """
-
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            logger.info("Start indexing of internal txs")
-            (
-                number_traces,
-                number_of_blocks_processed,
-            ) = InternalTxIndexerProvider().start()
-            logger.info("Find internal txs task processed %d traces", number_traces)
-            if number_traces:
-                logger.info("Calling task to process decoded traces")
-                process_decoded_internal_txs_task.delay()
-            return number_traces, number_of_blocks_processed
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        logger.info("Start indexing of internal txs")
+        (
+            number_traces,
+            number_of_blocks_processed,
+        ) = InternalTxIndexerProvider().start()
+        logger.info("Find internal txs task processed %d traces", number_traces)
+        if number_traces:
+            logger.info("Calling task to process decoded traces")
+            process_decoded_internal_txs_task.delay()
+        return number_traces, number_of_blocks_processed
 
 
 @app.shared_task(
@@ -154,17 +151,18 @@ def index_internal_txs_task(self) -> tuple[int, int] | None:
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def index_new_proxies_task(self) -> tuple[int, int] | None:
     """
+    Index new proxies.
+
     :return: Tuple of number of proxies created and number of blocks processed
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            logger.info("Start indexing of new proxies")
-            (
-                number_proxies,
-                number_of_blocks_processed,
-            ) = ProxyFactoryIndexerProvider().start()
-            logger.info("Proxy indexing found %d proxies", number_proxies)
-            return number_proxies, number_of_blocks_processed
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        logger.info("Start indexing of new proxies")
+        (
+            number_proxies,
+            number_of_blocks_processed,
+        ) = ProxyFactoryIndexerProvider().start()
+        logger.info("Proxy indexing found %d proxies", number_proxies)
+        return number_proxies, number_of_blocks_processed
 
 
 @app.shared_task(
@@ -176,53 +174,49 @@ def index_new_proxies_task(self) -> tuple[int, int] | None:
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def index_safe_events_task(self) -> tuple[int, int] | None:
     """
-    Find and process for monitored addresses
+    Find and process for monitored addresses.
+
     :return: Tuple of number of addresses processed and number of blocks processed
     """
-
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            logger.info("Start indexing of Safe events")
-            number, number_of_blocks_processed = SafeEventsIndexerProvider().start()
-            logger.info("Find Safe events processed %d events", number)
-            if number:
-                logger.info("Calling task to process decoded traces")
-                process_decoded_internal_txs_task.delay()
-            return number, number_of_blocks_processed
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        logger.info("Start indexing of Safe events")
+        number, number_of_blocks_processed = SafeEventsIndexerProvider().start()
+        logger.info("Find Safe events processed %d events", number)
+        if number:
+            logger.info("Calling task to process decoded traces")
+            process_decoded_internal_txs_task.delay()
+        return number, number_of_blocks_processed
 
 
 @app.shared_task(bind=True)
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def process_decoded_internal_txs_task(self) -> int | None:
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            if settings.PROCESSING_ALL_SAFES_TOGETHER:
-                # We can process all Safes together, big optimization
-                logger.info(
-                    "Start process decoded internal txs for every Safe together"
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        if settings.PROCESSING_ALL_SAFES_TOGETHER:
+            # We can process all Safes together, big optimization
+            logger.info("Start process decoded internal txs for every Safe together")
+            index_service = IndexServiceProvider()
+            return index_service.process_all_decoded_txs()
+        else:
+            # We need to process Safes individually
+            logger.info(
+                "Start process decoded internal txs for every Safe in a different task"
+            )
+            count = 0
+            for (
+                safe_to_process
+            ) in InternalTxDecoded.objects.safes_pending_to_be_processed().iterator():
+                process_decoded_internal_txs_for_safe_task.delay(
+                    safe_to_process, reindex_master_copies=True
                 )
-                index_service = IndexServiceProvider()
-                return index_service.process_all_decoded_txs()
-            else:
-                # We need to process Safes individually
-                logger.info(
-                    "Start process decoded internal txs for every Safe in a different task"
-                )
-                count = 0
-                for safe_to_process in (
-                    InternalTxDecoded.objects.safes_pending_to_be_processed().iterator()
-                ):
-                    process_decoded_internal_txs_for_safe_task.delay(
-                        safe_to_process, reindex_master_copies=True
-                    )
-                    count += 1
+                count += 1
 
-                (
-                    logger.info("%d Safes to process", count)
-                    if count
-                    else logger.info("No Safes to process")
-                )
-                return count
+            (
+                logger.info("%d Safes to process", count)
+                if count
+                else logger.info("No Safes to process")
+            )
+            return count
 
 
 @app.shared_task(bind=True)
@@ -231,60 +225,63 @@ def process_decoded_internal_txs_for_safe_task(
     self, safe_address: ChecksumAddress, reindex_master_copies: bool = True
 ) -> int | None:
     """
-    Process decoded internal txs for one Safe. Processing decoded transactions
-    could be slow and this way multiple Safes can be processed at the same time
+    Process decoded internal txs for one Safe.
+
+    Processing decoded transactions could be slow and this way multiple Safes can be
+    processed at the same time
 
     :param safe_address:
     :param reindex_master_copies: Trigger auto reindexing if a problem is found
     :return: Number of `InternalTxDecoded` processed
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self, lock_name_suffix=safe_address):
-            logger.info("[%s] Start processing decoded internal txs", safe_address)
-            index_service: IndexService = IndexServiceProvider()
-            number_processed = index_service.process_decoded_txs_for_safe(safe_address)
-            logger.info(
-                "[%s] Processed %d decoded transactions", safe_address, number_processed
-            )
-            return number_processed
+    with (
+        contextlib.suppress(LockError),
+        only_one_running_task(self, lock_name_suffix=safe_address),
+    ):
+        logger.info("[%s] Start processing decoded internal txs", safe_address)
+        index_service: IndexService = IndexServiceProvider()
+        number_processed = index_service.process_decoded_txs_for_safe(safe_address)
+        logger.info(
+            "[%s] Processed %d decoded transactions", safe_address, number_processed
+        )
+        return number_processed
 
 
 @app.shared_task(bind=True)
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def reindex_mastercopies_last_hours_task(self, hours: float = 2.5) -> bool:
     """
-    Reindexes last hours for master copies to prevent indexing issues
+    Reindexes last hours for master copies to prevent indexing issues.
 
     :param hours: Hours to reindex from now
     :return: `True` if reindexing is triggered, `False` otherwise
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            indexing_status = IndexServiceProvider().get_indexing_status()
-            if not indexing_status.master_copies_synced:
-                logger.warning(
-                    "Reindexing master copies will not be executed as service is out of sync"
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        indexing_status = IndexServiceProvider().get_indexing_status()
+        if not indexing_status.master_copies_synced:
+            logger.warning(
+                "Reindexing master copies will not be executed as service is out of sync"
+            )
+            return False
+        if ethereum_block := EthereumBlock.objects.oldest_than(
+            seconds=60 * 60 * hours
+        ).first():
+            from_block_number = ethereum_block.number
+            to_block_number = (
+                EthereumBlock.objects.order_by("-timestamp").first().number
+            )
+            assert to_block_number >= from_block_number
+            if to_block_number != from_block_number:
+                logger.info(
+                    "Reindexing master copies for last %d hours, from-block=%d to-block=%d",
+                    hours,
+                    from_block_number,
+                    to_block_number,
                 )
-                return False
-            if ethereum_block := EthereumBlock.objects.oldest_than(
-                seconds=60 * 60 * hours
-            ).first():
-                from_block_number = ethereum_block.number
-                to_block_number = (
-                    EthereumBlock.objects.order_by("-timestamp").first().number
+                reindex_master_copies_task.delay(
+                    from_block_number, to_block_number=to_block_number
                 )
-                assert to_block_number >= from_block_number
-                if to_block_number != from_block_number:
-                    logger.info(
-                        "Reindexing master copies for last %d hours, from-block=%d to-block=%d",
-                        hours,
-                        from_block_number,
-                        to_block_number,
-                    )
-                    reindex_master_copies_task.delay(
-                        from_block_number, to_block_number=to_block_number
-                    )
-                    return True
+                return True
     return False
 
 
@@ -292,38 +289,37 @@ def reindex_mastercopies_last_hours_task(self, hours: float = 2.5) -> bool:
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def reindex_erc20_erc721_last_hours_task(self, hours: float = 2.5) -> bool:
     """
-    Reindexes last hours for erx20 and erc721 to prevent indexing issues
+    Reindexes last hours for erx20 and erc721 to prevent indexing issues.
 
     :param hours: Hours to reindex from now
     :return: `True` if reindexing is triggered, `False` otherwise
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            indexing_status = IndexServiceProvider().get_indexing_status()
-            if not indexing_status.erc20_synced:
-                logger.warning(
-                    "Reindexing erc20/721 events will not be executed as service is out of sync"
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        indexing_status = IndexServiceProvider().get_indexing_status()
+        if not indexing_status.erc20_synced:
+            logger.warning(
+                "Reindexing erc20/721 events will not be executed as service is out of sync"
+            )
+            return False
+        if ethereum_block := EthereumBlock.objects.oldest_than(
+            seconds=60 * 60 * hours
+        ).first():
+            from_block_number = ethereum_block.number
+            to_block_number = (
+                EthereumBlock.objects.order_by("-timestamp").first().number
+            )
+            assert to_block_number >= from_block_number
+            if to_block_number != from_block_number:
+                logger.info(
+                    "Reindexing erc20/721 events for last %d hours, from-block=%d to-block=%d",
+                    hours,
+                    from_block_number,
+                    to_block_number,
                 )
-                return False
-            if ethereum_block := EthereumBlock.objects.oldest_than(
-                seconds=60 * 60 * hours
-            ).first():
-                from_block_number = ethereum_block.number
-                to_block_number = (
-                    EthereumBlock.objects.order_by("-timestamp").first().number
+                reindex_erc20_events_task.delay(
+                    from_block_number, to_block_number=to_block_number
                 )
-                assert to_block_number >= from_block_number
-                if to_block_number != from_block_number:
-                    logger.info(
-                        "Reindexing erc20/721 events for last %d hours, from-block=%d to-block=%d",
-                        hours,
-                        from_block_number,
-                        to_block_number,
-                    )
-                    reindex_erc20_events_task.delay(
-                        from_block_number, to_block_number=to_block_number
-                    )
-                    return True
+                return True
     return False
 
 
@@ -336,7 +332,7 @@ def reindex_master_copies_task(
     addresses: ChecksumAddress | None = None,
 ) -> None:
     """
-    Reindex master copies
+    Reindex master copies.
 
     :param self:
     :param from_block_number:
@@ -344,21 +340,22 @@ def reindex_master_copies_task(
     :param addresses:
     :return:
     """
-
-    with contextlib.suppress(LockError):
-        with only_one_running_task(
+    with (
+        contextlib.suppress(LockError),
+        only_one_running_task(
             self, lock_name_suffix=str(addresses) if addresses else None
-        ):
-            index_service = IndexServiceProvider()
-            logger.info(
-                "Reindexing master copies from-block=%d to-block=%s addresses=%s",
-                from_block_number,
-                to_block_number,
-                addresses,
-            )
-            index_service.reindex_master_copies(
-                from_block_number, to_block_number=to_block_number, addresses=addresses
-            )
+        ),
+    ):
+        index_service = IndexServiceProvider()
+        logger.info(
+            "Reindexing master copies from-block=%d to-block=%s addresses=%s",
+            from_block_number,
+            to_block_number,
+            addresses,
+        )
+        index_service.reindex_master_copies(
+            from_block_number, to_block_number=to_block_number, addresses=addresses
+        )
 
 
 @app.shared_task(bind=True)
@@ -370,7 +367,7 @@ def reindex_erc20_events_task(
     addresses: ChecksumAddress | None = None,
 ) -> None:
     """
-    Reindex erc20 events
+    Reindex erc20 events.
 
     :param self:
     :param from_block_number:
@@ -378,20 +375,22 @@ def reindex_erc20_events_task(
     :param addresses:
     :return:
     """
-    with contextlib.suppress(LockError):
-        with only_one_running_task(
+    with (
+        contextlib.suppress(LockError),
+        only_one_running_task(
             self, lock_name_suffix=str(addresses) if addresses else None
-        ):
-            index_service = IndexServiceProvider()
-            logger.info(
-                "Reindexing erc20/721 events from-block=%d to-block=%s addresses=%s",
-                from_block_number,
-                to_block_number,
-                addresses,
-            )
-            index_service.reindex_erc20_events(
-                from_block_number, to_block_number=to_block_number, addresses=addresses
-            )
+        ),
+    ):
+        index_service = IndexServiceProvider()
+        logger.info(
+            "Reindexing erc20/721 events from-block=%d to-block=%s addresses=%s",
+            from_block_number,
+            to_block_number,
+            addresses,
+        )
+        index_service.reindex_erc20_events(
+            from_block_number, to_block_number=to_block_number, addresses=addresses
+        )
 
 
 @app.shared_task(max_retries=4)
@@ -495,23 +494,22 @@ def remove_not_trusted_multisig_txs_task(
 @task_timeout(timeout_seconds=LOCK_TIMEOUT)
 def sync_from_queue_service_task(self) -> int | None:
     """
-    Copy the data written to the Queue Service into this service. Runs often,
-    so it expires fast and runs are not accumulated when workers are busy. Each
-    run keeps reading the queue for ``QUEUE_SERVICE_SYNC_TIME_LIMIT_SECONDS``,
-    also when it is empty. It stops taking new events when the worker is
-    shutting down, as the lock is released then and another worker could start
-    reading the queue.
+    Copy the data written to the Queue Service into this service.
+
+    Runs often, so it expires fast and runs are not accumulated when workers are busy.
+    Each run keeps reading the queue for ``QUEUE_SERVICE_SYNC_TIME_LIMIT_SECONDS``, also
+    when it is empty. It stops taking new events when the worker is shutting down, as
+    the lock is released then and another worker could start reading the queue.
 
     :return: Number of messages consumed
     """
     if not settings.QUEUE_SERVICE_URL:
         return None
-    with contextlib.suppress(LockError):
-        with only_one_running_task(self):
-            return get_queue_service_sync_service().sync(
-                time_limit_seconds=QUEUE_SERVICE_SYNC_TIME_LIMIT_SECONDS,
-                should_stop=lambda: bool(WORKER_STOPPED),
-            )
+    with contextlib.suppress(LockError), only_one_running_task(self):
+        return get_queue_service_sync_service().sync(
+            time_limit_seconds=QUEUE_SERVICE_SYNC_TIME_LIMIT_SECONDS,
+            should_stop=lambda: bool(WORKER_STOPPED),
+        )
     return None
 
 

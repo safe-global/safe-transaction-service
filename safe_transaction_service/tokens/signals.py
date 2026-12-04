@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 @receiver(post_save, sender=Token, dispatch_uid="tokens.clear_cache")
 def clear_cache(sender: type[Model], instance: Token, created: bool, **kwargs) -> None:
     """
-    Clear local Token caches when a token is manually updated
+    Clear local Token caches when a token is manually updated.
 
     :param sender:
     :param instance:
@@ -27,7 +27,6 @@ def clear_cache(sender: type[Model], instance: Token, created: bool, **kwargs) -
     :param kwargs:
     :return:
     """
-
     TokenServiceProvider().cache_trusted_addresses.clear()
 
     if not created:

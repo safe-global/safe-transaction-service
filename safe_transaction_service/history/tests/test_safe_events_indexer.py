@@ -90,7 +90,8 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
 
     def test_invalid_event(self):
         """
-        Events with same name and types, but different indexed elements can break the indexer
+        Events with same name and types, but different indexed elements can break the indexer.
+
         We will test the expected:
 
         event ExecutionSuccess(
@@ -104,7 +105,6 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
             uint256 indexed payment
         );
         """
-
         valid_event: LogReceipt = AttributeDict(
             {
                 "address": "0xE618d8147210d45ffCBd2E3b33DD44252a43fF76",
@@ -1035,10 +1035,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
         self.assertEqual(InternalTxDecoded.objects.count(), 1)
 
     def test_conditional_indexing_disabled(self):
-        """
-        Test that when conditional indexing is disabled (default), all events are processed
-        regardless of the initiator.
-        """
+        """Test that when conditional indexing is disabled (default), all events are processed regardless of the initiator."""
         # Create ethereum txs for the mocks (the _from doesn't matter when disabled)
         for safe_event in safe_events_mock:
             tx_hash = safe_event["transactionHash"]
@@ -1068,10 +1065,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
         )
 
     def test_conditional_indexing_allowed_initiator(self):
-        """
-        Test that when conditional indexing is enabled, events from transactions
-        with non-blocklisted _from addresses are processed.
-        """
+        """Conditional indexing processes events of txs with an allowed ``_from``."""
         # The initiator (ethereum_tx._from) for the Safe creation transaction
         tx_sender = "0xA21E2615ED32CE9DdFc53A1B0ccFE689e9152f25"
         # Use a different address in blocklist, so tx_sender is allowed
@@ -1109,10 +1103,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
         )
 
     def test_conditional_indexing_blocklisted_initiator(self):
-        """
-        Test that when conditional indexing is enabled, events from transactions
-        with blocklisted _from addresses are NOT processed.
-        """
+        """Conditional indexing skips events of txs with a blocklisted ``_from``."""
         # The initiator (ethereum_tx._from) for the Safe creation transaction
         blocklisted_initiator = "0xA21E2615ED32CE9DdFc53A1B0ccFE689e9152f25"
 
@@ -1149,8 +1140,10 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
 
     def test_conditional_indexing_mixed_initiators(self):
         """
-        Test that when conditional indexing is enabled, only events from transactions
-        with non-blocklisted _from addresses are processed.
+        Conditional indexing only processes events from allowed initiators.
+
+        Allowed initiators are the non-blocklisted ``_from`` addresses of the
+        transactions.
 
         This tests the scenario where some transactions are from allowed initiators
         and some are from blocklisted initiators.
@@ -1208,8 +1201,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
 
     def test_conditional_indexing_creation_and_non_creation_same_batch(self):
         """
-        Test that when conditional indexing is enabled and creation events + non-creation
-        events for the same Safe are processed in the same batch, both are indexed correctly.
+        Conditional indexing indexes creation and other events of a Safe in one batch.
 
         This tests the race condition fix: SafeContract must be created during creation
         event processing so that non-creation events aren't filtered out when checking
@@ -1272,10 +1264,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
         )
 
     def test_conditional_indexing_blocklisted_to(self):
-        """
-        Test that when conditional indexing is enabled, events from transactions
-        with blocklisted 'to' addresses are NOT processed.
-        """
+        """Conditional indexing skips events of txs with a blocklisted ``to``."""
         # The 'to' address for the Safe creation transaction
         blocklisted_to_address = "0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67"
 
@@ -1311,10 +1300,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
         )
 
     def test_conditional_indexing_allowed_to(self):
-        """
-        Test that when conditional indexing is enabled, events from transactions
-        with non-blocklisted 'to' addresses are processed.
-        """
+        """Conditional indexing processes events of txs with an allowed ``to``."""
         tx_to_address = "0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67"
         # Use a different address in blocklist, so tx_to_address is allowed
         different_address = Account.create().address
@@ -1354,8 +1340,7 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
 
     def test_conditional_indexing_mixed_from_and_to(self):
         """
-        Test that when conditional indexing is enabled, transactions are filtered
-        when either _from OR to is blocklisted.
+        Conditional indexing filters txs when either ``_from`` OR ``to`` is blocklisted.
 
         This tests the scenario where some transactions are blocklisted by _from
         and some by to.
@@ -1423,7 +1408,8 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
 
     def test_conditional_indexing_receipt_fetch_failure(self):
         """
-        When conditional indexing is enabled and a tx receipt cannot be fetched,
+        Conditional indexing fails when a tx receipt cannot be fetched.
+
         `process_elements` must raise `TransactionNotFoundException` so the block
         range is retried on a later run. No events must be processed (no InternalTx
         pointing at a missing EthereumTx) and no log receipt must be marked
@@ -1478,9 +1464,9 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
             mock.patch.object(
                 self.ethereum_client, "get_transaction_receipt", return_value=None
             ),
+            self.assertRaises(TransactionNotFoundException),
         ):
-            with self.assertRaises(TransactionNotFoundException):
-                safe_events_indexer.process_elements(safe_events_mock)
+            safe_events_indexer.process_elements(safe_events_mock)
 
         # Receipt fetch failed: no InternalTx/InternalTxDecoded created
         self.assertEqual(InternalTx.objects.count(), 0)
@@ -1498,10 +1484,11 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
 
     def test_conditional_indexing_tx_fetch_failure(self):
         """
-        When conditional indexing is enabled and a tx cannot be fetched, `process_elements`
-        must raise `TransactionNotFoundException` so the block range is retried on a later
-        run. No events must be processed and no log receipt must be marked processed, since
-        advancing past them would drop their events.
+        Conditional indexing fails when a tx cannot be fetched.
+
+        `process_elements` must raise `TransactionNotFoundException` so the block range
+        is retried on a later run. No events must be processed and no log receipt must
+        be marked processed, since advancing past them would drop their events.
         """
         blocklisted_address = Account.create().address
 
@@ -1524,9 +1511,9 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
             mock.patch.object(
                 self.ethereum_client, "get_transaction", return_value=None
             ),
+            self.assertRaises(TransactionNotFoundException),
         ):
-            with self.assertRaises(TransactionNotFoundException):
-                safe_events_indexer.process_elements(safe_events_mock)
+            safe_events_indexer.process_elements(safe_events_mock)
 
         # Tx fetch failed: no InternalTx/InternalTxDecoded created
         self.assertEqual(InternalTx.objects.count(), 0)
@@ -1551,12 +1538,16 @@ class TestSafeEventsIndexerV1_5_0(SafeEventsIndexerBaseAbstractTestBase):
     @property
     def safe_contract(self):
         """
+        Get the last Safe contract.
+
         :return: Last Safe Contract available
         """
         return self.safe_contract_V1_5_0
 
     def get_safe_contract(self, w3: Web3, address: ChecksumAddress):
         """
+        Get the last Safe contract.
+
         :return: Last Safe Contract available
         """
         return get_safe_V1_5_0_contract(w3, address=address)
@@ -1704,12 +1695,16 @@ class TestSafeEventsIndexerV1_4_1(SafeEventsIndexerBaseAbstractTestBase):
     @property
     def safe_contract(self):
         """
+        Get the last Safe contract.
+
         :return: Last Safe Contract available
         """
         return self.safe_contract_V1_4_1
 
     def get_safe_contract(self, w3: Web3, address: ChecksumAddress):
         """
+        Get the last Safe contract.
+
         :return: Last Safe Contract available
         """
         return get_safe_V1_4_1_contract(w3, address=address)
@@ -1723,12 +1718,16 @@ class TestSafeEventsIndexerV1_3_0(SafeEventsIndexerBaseAbstractTestBase):
     @property
     def safe_contract(self):
         """
+        Get the last Safe contract.
+
         :return: Last Safe Contract available
         """
         return self.safe_contract_V1_3_0
 
     def get_safe_contract(self, w3: Web3, address: ChecksumAddress):
         """
+        Get the last Safe contract.
+
         :return: Last Safe Contract available
         """
         return get_safe_V1_3_0_contract(w3, address=address)
@@ -1768,6 +1767,8 @@ class TestSafeEventsIndexerApproveHashFromFakeSafe(SafeTestCaseMixin, TestCase):
     @staticmethod
     def _build_emit_log_code(topics: list[bytes], data: bytes) -> bytes:
         """
+        Build EVM code that emits one log.
+
         :return: EVM code that emits one log with ``topics`` and ``data``
         """
         push32 = b"\x7f"
@@ -1789,6 +1790,8 @@ class TestSafeEventsIndexerApproveHashFromFakeSafe(SafeTestCaseMixin, TestCase):
         self, send_events_mock: MagicMock
     ):
         """
+        An ``ApproveHash`` event from a fake Safe does not trust the transaction.
+
         A contract that is not a Safe emits ``SafeSetup`` and then ``ApproveHash``
         with the hash of a proposal for a real Safe and one of its owners. The
         indexer stores the approval for the fake Safe, and the proposal stays

@@ -57,7 +57,7 @@ def only_one_running_task(
     lock_timeout: int | None = LOCK_TIMEOUT,
 ):
     """
-    Ensures one running task at the same, using `task` name as a unique key
+    Ensure one running task at the same, using `task` name as a unique key.
 
     :param task: CeleryTask
     :param lock_name_suffix: A suffix for the lock name, in the case that the same task can be run at the same time

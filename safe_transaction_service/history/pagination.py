@@ -34,10 +34,7 @@ class ListPagination(LimitOffsetPagination):
 
 
 class DummyPagination(LimitOffsetPagination):
-    """
-    Class to easily get limit and offset from a request, not intended to be used
-    as a pagination class
-    """
+    """Class to easily get limit and offset from a request, not intended to be used as a pagination class."""
 
     def __init__(self, request: HttpRequest):
         super().__init__()

@@ -27,9 +27,7 @@ logger = getLogger(__name__)
 
 
 class EventsIndexer(EthereumIndexer):
-    """
-    Indexes Ethereum events
-    """
+    """Indexes Ethereum events."""
 
     # If True, don't use addresses to filter logs
     # Be careful, some nodes have limitations
@@ -63,15 +61,18 @@ class EventsIndexer(EthereumIndexer):
     @abstractmethod
     def contract_events(self) -> list[ContractEvent]:
         """
+        Get the events to listen to.
+
         :return: List of Web3.py `ContractEvent` to listen to
         """
 
     @cached_property
     def events_to_listen(self) -> dict[HexStr, list[ContractEvent]]:
         """
-        Build a dictionary with a `topic` and a list of ABIs to use for decoding. One single topic can have
-        multiple ways of decoding as events with different `indexed` parameters must be decoded
-        in a different way
+        Build a dictionary with a `topic` and a list of ABIs to use for decoding.
+
+        One single topic can have multiple ways of decoding as events with different `indexed` parameters
+        must be decoded in a different way
 
         :return: Dictionary with `topic` as the key and a list of `ContractEvent`
         """
@@ -88,7 +89,7 @@ class EventsIndexer(EthereumIndexer):
         to_block_number: int,
     ) -> list[LogReceipt]:
         """
-        Perform query to the node
+        Perform query to the node.
 
         :param addresses:
         :param from_block_number:
@@ -144,14 +145,13 @@ class EventsIndexer(EthereumIndexer):
         to_block_number: int,
     ) -> list[LogReceipt]:
         """
-        It will get Safe events using all the Safe topics for filtering.
+        Get Safe events using all the Safe topics for filtering.
 
         :param addresses:
         :param from_block_number:
         :param to_block_number:
         :return: LogReceipt for matching events
         """
-
         try:
             return self._do_node_query(addresses, from_block_number, to_block_number)
         except (OSError, ValueError, Web3RPCError) as e:
@@ -183,7 +183,7 @@ class EventsIndexer(EthereumIndexer):
         current_block_number: int | None = None,
     ) -> list[LogReceipt]:
         """
-        Search for log receipts for Safe events
+        Search for log receipts for Safe events.
 
         :param addresses: Not used
         :param from_block_number: Starting block number
@@ -217,6 +217,8 @@ class EventsIndexer(EthereumIndexer):
 
     def decode_element(self, log_receipt: LogReceipt) -> EventData | None:
         """
+        Decode a log receipt.
+
         :param log_receipt:
         :return: Decode `log_receipt` using all the possible ABIs for the topic. Returns `EventData` if successful,
             or `None` if decoding was not possible
@@ -239,6 +241,8 @@ class EventsIndexer(EthereumIndexer):
 
     def decode_elements(self, log_receipts: Sequence[LogReceipt]) -> list[EventData]:
         """
+        Decode log receipts.
+
         :param log_receipts:
         :return: Decode `log_receipts` and return a list of `EventData`. If a `log_receipt` cannot be decoded
             `EventData` it will be skipped
@@ -252,9 +256,7 @@ class EventsIndexer(EthereumIndexer):
     def _filter_not_processed_log_receipts(
         self, log_receipts: Sequence[LogReceipt]
     ) -> list[LogReceipt]:
-        """
-        Return only log receipts that haven't been processed yet.
-        """
+        """Return only log receipts that haven't been processed yet."""
         return [
             log_receipt
             for log_receipt in log_receipts
@@ -266,9 +268,7 @@ class EventsIndexer(EthereumIndexer):
         ]
 
     def _mark_log_receipts_processed(self, log_receipts: Sequence[LogReceipt]) -> None:
-        """
-        Mark provided log receipts as processed.
-        """
+        """Mark provided log receipts as processed."""
         for log_receipt in log_receipts:
             self._mark_processed(
                 log_receipt["transactionHash"],
@@ -285,7 +285,7 @@ class EventsIndexer(EthereumIndexer):
 
     def process_elements(self, log_receipts: Sequence[LogReceipt]) -> list[Any]:
         """
-        Process all events found by `find_relevant_elements`
+        Process all events found by `find_relevant_elements`.
 
         :param log_receipts: Events to store in database
         :return: List of events already stored in database

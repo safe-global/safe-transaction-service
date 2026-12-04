@@ -7,8 +7,8 @@ from django.urls import reverse, set_script_prefix
 
 class ProxyPrefixMiddleware:
     """
-    Middleware that adds a prefix from the 'HTTP_X_FORWARDED_PREFIX' header
-    to the request's full path.
+    Middleware that adds a prefix from the 'HTTP_X_FORWARDED_PREFIX' header to the request's full path.
+
     This helps when the app is behind a proxy that uses URL prefixes.
     It modifies the request's build_absolute_uri and get_full_path methods to include the prefix.
     """
@@ -19,7 +19,7 @@ class ProxyPrefixMiddleware:
 
     def __call__(self, request: HttpRequest):
         prefix = request.META.get("HTTP_X_FORWARDED_PREFIX", "")
-        self.logger.debug(f"HTTP_X_FORWARDED_PREFIX:{prefix}")
+        self.logger.debug("HTTP_X_FORWARDED_PREFIX:%s", prefix)
         if prefix:
             request.META["SCRIPT_NAME"] = prefix
             set_script_prefix(prefix)

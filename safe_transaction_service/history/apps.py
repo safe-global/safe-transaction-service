@@ -7,4 +7,4 @@ class HistoryConfig(AppConfig):
     verbose_name = "Safe Transaction Service"
 
     def ready(self):
-        from . import signals  # noqa
+        from . import signals  # noqa: F401, PLC0415

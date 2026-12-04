@@ -35,7 +35,7 @@ def process_event(
     **kwargs,
 ) -> None:
     if settings.DISABLE_SERVICE_EVENTS:
-        return None
+        return
 
     logger.debug("Start building payloads for created=%s object=%s", created, instance)
     payloads = build_event_payload(sender, instance)

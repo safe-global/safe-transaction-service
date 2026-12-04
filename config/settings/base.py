@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-"""
-Base settings to build other settings files upon.
-"""
+"""Base settings to build other settings files upon."""
 
 from pathlib import Path
 
@@ -482,7 +480,7 @@ LOGGING = {
             "propagate": False,
         },
         "pika": {
-            "propagate": True if DEBUG else False,
+            "propagate": bool(DEBUG),
         },
         "psycopg.pool": {  # Database pool
             "handlers": ["console"],

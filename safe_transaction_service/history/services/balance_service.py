@@ -58,6 +58,8 @@ class Balance:
 
     def get_price_address(self) -> ChecksumAddress:
         """
+        Get the address to use to retrieve the token price.
+
         :return: Address to use to retrieve the token price
         """
         if self.token and self.token.copy_price:
@@ -122,10 +124,8 @@ class BalanceService:
             for token in base_queryset:
                 if token.is_erc20():
                     addresses.append(token.address)
-                if (
-                    token.address in addresses_set
-                ):  # events_bugged tokens might not be on the `addresses_set`
-                    addresses_set.remove(token.address)
+                # events_bugged tokens might not be on the `addresses_set`
+                addresses_set.discard(token.address)
             # Add unknown addresses
             addresses.extend(addresses_set)
 
@@ -141,6 +141,7 @@ class BalanceService:
     ) -> tuple[list[Balance], int]:
         """
         Get a list of balances including native token balance.
+
         For ether, `token_address` is `None`.
         Elements are cached for one hour
 
@@ -151,7 +152,6 @@ class BalanceService:
         :param offset:
         :return: a list of `{'token_address': str, 'balance': int}` and the number of different tokens for the providen Safe.
         """
-
         # Cache based on the number of erc20 events and the ether transferred, and also check outgoing ether
         # transactions that will not emit events on non L2 networks
         events_sending_eth = (
@@ -189,6 +189,8 @@ class BalanceService:
         offset: int = 0,
     ) -> tuple[list[ChecksumAddress], int]:
         """
+        Get a page of the ERC20 tokens of a Safe.
+
         :param safe_address:
         :param only_trusted:
         :param exclude_spam:
@@ -232,6 +234,7 @@ class BalanceService:
     ) -> tuple[list[Balance], int]:
         """
         Get a list of balances including native token balance.
+
         For ether, `token_address` is `None`.
         Elements are cached for one hour
 

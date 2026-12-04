@@ -50,6 +50,10 @@ class CoinMarketCapClient(BaseHTTPClient):
 
     def get_map(self) -> list[dict[str, Any]]:
         """
+        Get the CoinMarketCap cryptocurrency map.
+
+        For example:
+
         [
             {'id': 1659,
              'name': 'Gnosis',

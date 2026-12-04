@@ -24,7 +24,8 @@ class ZerionPoolMetadata:
 
 class ZerionTokenAdapterClient:
     """
-    Client for Zerion Token Adapter
+    Client for Zerion Token Adapter.
+
     https://github.com/zeriontech/defi-sdk
     """
 

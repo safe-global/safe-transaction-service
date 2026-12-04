@@ -11,9 +11,7 @@ from safe_transaction_service.loggers.custom_logger import (
 
 
 class LoggingMiddleware:
-    """
-    Http Middleware to generate request and response logs.
-    """
+    """Http Middleware to generate request and response logs."""
 
     def __init__(self, get_response):
         self.get_response = get_response

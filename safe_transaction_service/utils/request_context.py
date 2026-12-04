@@ -19,10 +19,7 @@ _safe_req_id: ContextVar[str | None] = ContextVar("safe_req_id", default=None)
 
 @contextmanager
 def safe_req_id_context(value: str | None) -> Iterator[None]:
-    """
-    Store ``value``, or ``None`` if it is not 32
-    lowercase hex characters, and restore the previous value on exit.
-    """
+    """Store ``value``, or ``None`` if it is not 32 lowercase hex characters, and restore the previous value on exit."""
     if value is not None and not _SAFE_REQ_ID_PATTERN.fullmatch(value):
         logger.warning("Ignoring invalid x-safe-req-id header: %r", value[:64])
         value = None

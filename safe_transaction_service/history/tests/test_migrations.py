@@ -18,7 +18,9 @@ class TestMigrations(TestCase):
 
     def build_ethereum_tx(self, ethereum_block_class, ethereum_tx_class):
         """
-        Factory boy does not work with migrations
+        Build an EthereumTx.
+
+        Factory boy does not work with migrations.
 
         :param ethereum_block_class:
         :param ethereum_tx_class:
@@ -247,10 +249,7 @@ class TestMigrations(TestCase):
         self.assertEqual(SafeContract.objects.filter(erc20_block_number=0).count(), 3)
 
     def test_migration_forward_0073_safe_apps_links(self):
-        """
-        Migrate safe apps links from 'apps.gnosis-safe.io' -> 'apps-portal.safe.global'
-        """
-
+        """Migrate safe apps links from 'apps.gnosis-safe.io' -> 'apps-portal.safe.global'."""
         new_state = self.migrator.apply_initial_migration(
             ("history", "0072_safecontract_banned_and_more"),
         )
@@ -294,10 +293,7 @@ class TestMigrations(TestCase):
         )
 
     def test_migration_backward_0073_safe_apps_links(self):
-        """
-        Migrate safe apps links from 'apps.gnosis-safe.io' -> 'apps-portal.safe.global'
-        """
-
+        """Migrate safe apps links from 'apps.gnosis-safe.io' -> 'apps-portal.safe.global'."""
         new_state = self.migrator.apply_initial_migration(
             ("history", "0073_safe_apps_links"),
         )
@@ -370,10 +366,10 @@ class TestMigrations(TestCase):
 
     def _build_internal_tx_decoded_test_data(self, old_state):
         """
-        Helper to create test data for InternalTxDecoded migration tests.
+        Create test data for InternalTxDecoded migration tests.
+
         Returns (safe_address_1, safe_address_2, internal_tx_1, internal_tx_2)
         """
-
         EthereumBlock = old_state.apps.get_model("history", "EthereumBlock")
         EthereumTx = old_state.apps.get_model("history", "EthereumTx")
         InternalTx = old_state.apps.get_model("history", "InternalTx")
@@ -434,6 +430,7 @@ class TestMigrations(TestCase):
     def test_migration_0096_internaltxdecoded_safe_address(self):
         """
         Test that safe_address is populated only for NOT processed records.
+
         Processed records should still have ADDRESS_ZERO after this migration.
         """
         old_state = self.migrator.apply_initial_migration(
@@ -442,7 +439,7 @@ class TestMigrations(TestCase):
 
         (
             safe_address_1,
-            safe_address_2,
+            _safe_address_2,
             internal_tx_1,
             internal_tx_2,
         ) = self._build_internal_tx_decoded_test_data(old_state)
@@ -463,9 +460,7 @@ class TestMigrations(TestCase):
         self.assertEqual(HexBytes(decoded_2.safe_address), HexBytes(ADDRESS_ZERO))
 
     def test_migration_0097_internaltxdecoded_safe_address_processed(self):
-        """
-        Test that safe_address is populated for processed records in migration 0097.
-        """
+        """Test that safe_address is populated for processed records in migration 0097."""
         old_state = self.migrator.apply_initial_migration(
             ("history", "0095_remove_internaltx_history_internaltx_value_idx_and_more"),
         )

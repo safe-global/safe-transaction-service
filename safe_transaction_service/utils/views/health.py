@@ -11,8 +11,10 @@ logger = logging.getLogger(__name__)
 
 def live(request: HttpRequest) -> HttpResponse:
     """
-    Liveness probe. Answers as long as the process can serve requests, so no
-    dependency is touched and no I/O is done.
+    Liveness probe.
+
+    Answers as long as the process can serve requests, so no dependency is touched and
+    no I/O is done.
 
     :param request:
     :return: ``200`` response
@@ -40,9 +42,11 @@ def _is_redis_healthy() -> bool:
 
 def ready(request: HttpRequest) -> JsonResponse:
     """
-    Readiness probe. Checks the dependencies needed to serve API requests:
-    the database and Redis (services like ``BalanceService`` or
-    ``TransactionService`` read from it on every request).
+    Readiness probe.
+
+    Checks the dependencies needed to serve API requests: the database and Redis
+    (services like ``BalanceService`` or ``TransactionService`` read from it on every
+    request).
 
     Celery workers and indexing lag are not part of it, as the API keeps
     serving data while they are down.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 """
-ERC4337 Constants
+ERC4337 Constants.
 
 EntryPoint v0.6.0 and 0.7.0
 ---------------------------

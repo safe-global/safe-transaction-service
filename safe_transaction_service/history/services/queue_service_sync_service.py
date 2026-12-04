@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 """
-Copy the data written to the Queue Service (multisig transactions, confirmations,
-deletions, messages and delegates) into this service, so clients of this API see
-it while both services run in parallel.
+Copy the data written to the Queue Service into this service.
+
+The data is multisig transactions, confirmations, deletions, messages and
+delegates. It is copied so clients of this API see it while both services run in
+parallel.
 
 Every write is done with queryset operations that do not send model signals, so
 no event is published: the Queue Service already published its own. Cached views
@@ -89,9 +91,7 @@ SKIPPED_EVENT_LOG_MESSAGE = "Queue Service sync skipped event"
 
 
 class QueueServiceClient(BaseHTTPClient):
-    """
-    Read-only client for the Queue Service API
-    """
+    """Read-only client for the Queue Service API."""
 
     def __init__(self, base_url: str, request_timeout: int = 5):
         super().__init__(request_timeout=request_timeout)
@@ -99,6 +99,8 @@ class QueueServiceClient(BaseHTTPClient):
 
     def _get(self, path: str) -> dict[str, Any] | None:
         """
+        Get a path of the Queue Service API.
+
         :param path: Path relative to the API base url
         :return: Decoded JSON response, ``None`` if the element does not exist
         :raises requests.RequestException: if the request fails
@@ -119,6 +121,8 @@ class QueueServiceClient(BaseHTTPClient):
 
     def get_delegates(self, delegate: str, delegator: str) -> list[dict[str, Any]]:
         """
+        Get the delegations of the delegator to the delegate.
+
         :return: Every delegation of the delegator to the delegate, for every
             Safe and chain
         """
@@ -136,13 +140,13 @@ class QueueServiceClient(BaseHTTPClient):
 
 
 class SkippedEventException(Exception):
-    """
-    The event cannot be stored in this service
-    """
+    """The event cannot be stored in this service."""
 
 
 def build_origin(**fields: str | None) -> dict[str, str]:
     """
+    Build the ``origin`` of this service.
+
     :return: ``origin`` of this service with the non-empty fields
     """
     return {key: value for key, value in fields.items() if value}
@@ -150,6 +154,8 @@ def build_origin(**fields: str | None) -> dict[str, str]:
 
 def build_confirmation_fields(confirmation: dict[str, Any]) -> dict[str, Any]:
     """
+    Build the confirmation fields from the Queue Service.
+
     :param confirmation: Confirmation of a transaction or a message in the Queue Service
     :return: Fields shared by ``MultisigConfirmation`` and ``SafeMessageConfirmation``
     """
@@ -222,10 +228,12 @@ class QueueServiceSyncService:
         should_stop: Callable[[], bool] = lambda: False,
     ) -> int:
         """
-        Process the events of the queue until the time limit is reached, the
-        Queue Service cannot be reached, or ``should_stop`` returns ``True``. An
-        empty queue is read again after a short wait, so new events are
-        processed soon after they are published.
+        Process the events of the queue.
+
+        It stops when the time limit is reached, the Queue Service cannot be
+        reached, or ``should_stop`` returns ``True``. An empty queue is read again
+        after a short wait, so new events are processed soon after they are
+        published.
 
         :param time_limit_seconds: Stop taking new events after this time
         :param should_stop: Checked before taking each event, e.g. to stop when
@@ -259,11 +267,12 @@ class QueueServiceSyncService:
 
     def process_message(self, message: Message) -> bool:
         """
-        Process one message and acknowledge it. On a temporary error of the
-        Queue Service or the database, the message is requeued and the run stops,
-        as many times as needed: a lost event can leave data that no longer
-        exists in the Queue Service, e.g. a deleted transaction. Other unexpected
-        errors requeue the message once, and drop it if it fails again after
+        Process one message and acknowledge it.
+
+        On a temporary error of the Queue Service or the database, the message is
+        requeued and the run stops, as many times as needed: a lost event can leave data
+        that no longer exists in the Queue Service, e.g. a deleted transaction. Other
+        unexpected errors requeue the message once, and drop it if it fails again after
         being redelivered, so a message that always fails cannot block the queue.
 
         :param message:
@@ -294,7 +303,7 @@ class QueueServiceSyncService:
             TypeError,
         ) as exc:
             self._log_skipped_event(payload, repr(exc))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return self._retry_once(message, payload, exc)
         message.ack()
         return True
@@ -302,6 +311,8 @@ class QueueServiceSyncService:
     @staticmethod
     def _is_queue_service_unavailable(exc: requests.RequestException) -> bool:
         """
+        Check if the Queue Service is unavailable.
+
         :return: ``True`` if the Queue Service cannot be reached, is restarted or
             overloaded, or the request is rate limited
         """
@@ -316,8 +327,7 @@ class QueueServiceSyncService:
         self, message: Message, payload: dict[str, Any] | str, exc: Exception
     ) -> bool:
         """
-        Requeue the message after a temporary error of the Queue Service or the
-        database.
+        Requeue the message after a temporary error of the Queue Service or the database.
 
         :return: ``False``, the sync must stop for this run
         """
@@ -341,7 +351,7 @@ class QueueServiceSyncService:
             self._log_skipped_event(payload, repr(exc))
             message.ack()
             return True
-        logger.warning("Cannot process event %s, requeueing it", payload, exc_info=True)
+        logger.warning("Cannot process event %s, requeueing it", payload, exc_info=exc)
         message.requeue()
         return False
 
@@ -355,6 +365,8 @@ class QueueServiceSyncService:
         self, element_data: dict[str, Any] | None
     ) -> dict[str, Any] | None:
         """
+        Filter the elements of another chain.
+
         Safes older than v1.3.0 build the same hash on every chain, and the
         Queue Service stores one element per hash, so an element of another
         chain is missing for this one.
@@ -374,9 +386,10 @@ class QueueServiceSyncService:
 
     def sync_multisig_transaction(self, payload: dict[str, Any]) -> None:
         """
-        Store the transaction if it does not exist and add its missing
-        confirmations. A transaction that already exists is not updated, as the
-        Queue Service does not hold every field of this service.
+        Store the transaction if it does not exist and add its missing confirmations.
+
+        A transaction that already exists is not updated, as the Queue Service does not
+        hold every field of this service.
 
         :param payload: ``PENDING_MULTISIG_TRANSACTION`` or ``NEW_CONFIRMATION`` event
         """
@@ -385,7 +398,7 @@ class QueueServiceSyncService:
         )
         # Executed transactions are stored by the indexer
         if tx_data is None or tx_data["txHash"]:
-            return None
+            return
 
         safe_tx_hash = HexBytes(tx_data["safeTxHash"])
         existing_tx = (
@@ -394,7 +407,7 @@ class QueueServiceSyncService:
             .first()
         )
         if existing_tx and existing_tx["ethereum_tx_id"]:
-            return None
+            return
 
         if not existing_tx:
             MultisigTransaction.objects.bulk_create(
@@ -489,15 +502,14 @@ class QueueServiceSyncService:
 
     def sync_deleted_multisig_transaction(self, payload: dict[str, Any]) -> None:
         """
-        Delete the transaction if it is not executed and it no longer exists in
-        the Queue Service.
+        Delete the transaction if it is not executed and it no longer exists in the Queue Service.
 
         :param payload: ``DELETED_MULTISIG_TRANSACTION`` event
         """
         if self._filter_this_chain(
             self.queue_service_client.get_multisig_transaction(payload["safeTxHash"])
         ):
-            return None
+            return
 
         safe_tx_hash = HexBytes(payload["safeTxHash"])
         queryset = MultisigTransaction.objects.filter(
@@ -505,7 +517,7 @@ class QueueServiceSyncService:
         )
         safe = queryset.values_list("safe", flat=True).first()
         if not safe:
-            return None
+            return
 
         # `delete()` would send `post_delete` and publish an event
         _raw_delete(
@@ -524,7 +536,7 @@ class QueueServiceSyncService:
             self.queue_service_client.get_message(payload["messageHash"])
         )
         if message_data is None:
-            return None
+            return
 
         message_hash = HexBytes(message_data["messageHash"])
         SafeMessage.objects.bulk_create(
@@ -574,6 +586,7 @@ class QueueServiceSyncService:
     def sync_delegate(self, payload: dict[str, Any]) -> None:
         """
         Set the delegate of the event to its current state in the Queue Service.
+
         This service has no chain for delegates: a delegate valid for every
         chain and one valid for this chain are the same row, which exists while
         one of them exists in the Queue Service. The Queue Service does not store
@@ -594,7 +607,7 @@ class QueueServiceSyncService:
         if safe and not SafeContract.objects.filter(address=safe).exists():
             # A delegate for every chain is expected for Safes not on this chain
             if payload["chainId"] == ALL_CHAINS_CHAIN_ID:
-                return None
+                return
             raise SkippedEventException(f"Safe {safe} is not indexed")
 
         current_delegates = [
@@ -615,7 +628,7 @@ class QueueServiceSyncService:
         if not current_delegates:
             # `delete()` would send `post_delete` and publish an event
             _raw_delete(queryset)
-            return None
+            return
 
         # The delegate of this chain is more specific than the one for every chain
         current_delegate = min(

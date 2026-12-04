@@ -210,22 +210,26 @@ class TestTasks(TestCase):
         self.assertEqual(safe_status.threshold, threshold)
 
     def test_process_decoded_internal_txs_task_together(self):
-        with self.settings(PROCESSING_ALL_SAFES_TOGETHER=True):
-            with self.assertLogs(logger=task_logger) as cm:
-                self._test_process_decoded_internal_txs_task()
-                self.assertIn(
-                    "Start process decoded internal txs for every Safe together",
-                    cm.output[0],
-                )
+        with (
+            self.settings(PROCESSING_ALL_SAFES_TOGETHER=True),
+            self.assertLogs(logger=task_logger) as cm,
+        ):
+            self._test_process_decoded_internal_txs_task()
+            self.assertIn(
+                "Start process decoded internal txs for every Safe together",
+                cm.output[0],
+            )
 
     def test_process_decoded_internal_txs_task_different_tasks(self):
-        with self.settings(PROCESSING_ALL_SAFES_TOGETHER=False):
-            with self.assertLogs(logger=task_logger) as cm:
-                self._test_process_decoded_internal_txs_task()
-                self.assertIn(
-                    "Start process decoded internal txs for every Safe in a different task",
-                    cm.output[0],
-                )
+        with (
+            self.settings(PROCESSING_ALL_SAFES_TOGETHER=False),
+            self.assertLogs(logger=task_logger) as cm,
+        ):
+            self._test_process_decoded_internal_txs_task()
+            self.assertIn(
+                "Start process decoded internal txs for every Safe in a different task",
+                cm.output[0],
+            )
 
     def test_process_decoded_internal_txs_for_banned_safe(self):
         owner = Account.create().address
@@ -254,20 +258,22 @@ class TestTasks(TestCase):
         safe_status_0 = SafeStatusFactory(nonce=0)
         safe_address = safe_status_0.address
         SafeLastStatus.objects.update_or_create_from_safe_status(safe_status_0)
-        with self.assertLogs(logger=task_logger) as cm:
-            with patch.object(
+        with (
+            self.assertLogs(logger=task_logger) as cm,
+            patch.object(
                 IndexService, "process_decoded_txs_for_safe", return_value=5
-            ) as process_decoded_txs_mock:
-                process_decoded_internal_txs_for_safe_task.delay(safe_address)
-                process_decoded_txs_mock.assert_called_with(safe_address)
-                self.assertIn(
-                    f"[{safe_address}] Start processing decoded internal txs",
-                    cm.output[0],
-                )
-                self.assertIn(
-                    f"[{safe_address}] Processed 5 decoded transactions",
-                    cm.output[1],
-                )
+            ) as process_decoded_txs_mock,
+        ):
+            process_decoded_internal_txs_for_safe_task.delay(safe_address)
+            process_decoded_txs_mock.assert_called_with(safe_address)
+            self.assertIn(
+                f"[{safe_address}] Start processing decoded internal txs",
+                cm.output[0],
+            )
+            self.assertIn(
+                f"[{safe_address}] Processed 5 decoded transactions",
+                cm.output[1],
+            )
 
     @patch.object(CollectiblesService, "get_metadata", autospec=True, return_value={})
     def test_retry_get_metadata_task(self, get_metadata_mock: MagicMock):

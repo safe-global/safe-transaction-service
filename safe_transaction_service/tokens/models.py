@@ -40,7 +40,7 @@ def get_token_logo_path(instance: Token, filename):
 
 def get_file_storage():
     if settings.AWS_CONFIGURED:
-        from django_s3_storage.storage import S3Storage
+        from django_s3_storage.storage import S3Storage  # noqa: PLC0415
 
         return S3Storage()
     else:
@@ -63,7 +63,10 @@ class PoolTokenManager(models.Manager):
 
     def fix_uniswap_pool_tokens(self) -> int:
         """
-        All Uniswap V2 tokens have the same name: "Uniswap V2". This method will return better names
+        All Uniswap V2 tokens have the same name: "Uniswap V2".
+
+        This method will return better names
+
         :return: Number of pool tokens fixed
         """
         zerion_client = ZerionUniswapV2TokenAdapterClient(get_auto_ethereum_client())
@@ -71,7 +74,10 @@ class PoolTokenManager(models.Manager):
 
     def fix_balancer_pool_tokens(self) -> int:
         """
-        All Uniswap V2 tokens have the same name: "Uniswap V2". This method will return better names
+        All Uniswap V2 tokens have the same name: "Uniswap V2".
+
+        This method will return better names
+
         :return: Number of pool tokens fixed
         """
         zerion_client = BalancerTokenAdapterClient(get_auto_ethereum_client())
@@ -138,11 +144,16 @@ class TokenManager(models.Manager):
             return None
 
         name_and_symbol: list[str] = []
-        for text in (erc_info.name, erc_info.symbol):
-            if isinstance(text, str):
-                text = text.encode()
+        for name_or_symbol in (erc_info.name, erc_info.symbol):
+            encoded_name_or_symbol = (
+                name_or_symbol.encode()
+                if isinstance(name_or_symbol, str)
+                else name_or_symbol
+            )
             name_and_symbol.append(
-                text.decode("utf-8", errors="replace").replace("\x00", "\ufffd")
+                encoded_name_or_symbol.decode("utf-8", errors="replace").replace(
+                    "\x00", "\ufffd"
+                )
             )
 
         name, symbol = name_and_symbol
@@ -171,7 +182,7 @@ class TokenManager(models.Manager):
 
     def fix_missing_logos(self) -> int:
         """
-        Syncs tokens with empty logos with files that exist on S3 and match the address
+        Sync tokens with empty logos with files that exist on S3 and match the address.
 
         :return: Number of synced logos
         """
@@ -219,8 +230,6 @@ class TokenQuerySet(models.QuerySet):
 class Token(models.Model):
     """Stores metadata about ERC-20 and ERC-721 tokens handled by the service."""
 
-    objects = TokenManager.from_queryset(TokenQuerySet)()
-    pool_tokens = PoolTokenManager()
     address = EthereumAddressBinaryField(primary_key=True)
     name = models.CharField(max_length=60)
     symbol = models.CharField(max_length=60)
@@ -263,6 +272,9 @@ class Token(models.Model):
     copy_price = EthereumAddressBinaryField(
         null=True, blank=True, help_text="If provided, copy the price from the token"
     )
+
+    objects = TokenManager.from_queryset(TokenQuerySet)()
+    pool_tokens = PoolTokenManager()
 
     class Meta:
         indexes = [
@@ -340,15 +352,18 @@ class Token(models.Model):
 
     def get_price_address(self) -> ChecksumAddress:
         """
+        Get the address to use to retrieve the token price.
+
         :return: Address to use to retrieve the token price
         """
         return self.copy_price or self.address
 
 
-class TokenNotValid(models.Model):
+class TokenNotValid(models.Model):  # noqa: DJ008
     """
-    Stores information about tokens not valid (missing name or symbol, for example), so they are not requested
-    again to the RPC
+    Stores information about tokens not valid (missing name or symbol, for example).
+
+    They are stored so they are not requested again to the RPC
     """
 
     address = EthereumAddressBinaryField(primary_key=True)
@@ -429,15 +444,15 @@ class TokenList(models.Model):
                     {"auth_value": "auth_value is required for this auth_type"}
                 )
 
-        elif self.auth_type == "basic":
-            if not self.auth_value:
-                raise ValidationError(
-                    {"auth_value": "auth_value is required for basic auth"}
-                )
+        elif self.auth_type == "basic" and not self.auth_value:
+            raise ValidationError(
+                {"auth_value": "auth_value is required for basic auth"}
+            )
 
     def _build_authenticated_request(self) -> tuple[str, dict]:
         """
-        Builds the URL and headers with authentication based on the configured auth_type.
+        Build the URL and headers with authentication based on the configured auth_type.
+
         Supports bearer tokens, API keys (header-based), basic auth, and query parameters.
 
         :return: Tuple of (authenticated_url, headers_dict)

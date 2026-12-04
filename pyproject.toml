@@ -76,13 +76,10 @@ exclude-newer-package = { safe-eth-py = false, safe-eth-native = false }
 [tool.ruff]
 line-length = 88
 target-version = "py314"
-exclude = [
-	".tox", ".git", "*/migrations/*", "*/static/CACHE/*",
-	"docs", "node_modules", "venv"
-]
+extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
-select = [
+extend-select = [
     "E",  # pycodestyle errors
     "W",  # pycodestyle warnings
     "F",  # pyflakes
@@ -90,8 +87,31 @@ select = [
     "B",  # flake8-bugbear
     "C4",  # flake8-comprehensions
     "UP",  # pyupgrade
+    "RET503",  # implicit None return
+    "PLW2901",  # loop variable overwritten
+    "PLC0415",  # import outside top level
+    "T20",  # print
+    "S113",  # requests without timeout
+    "D",  # pydocstyle
+    "DJ",  # Django
+    "G",  # logging format
+    "RSE",  # raise without parentheses
+    "PGH004",  # noqa without a rule code
 ]
-ignore = ["E501"]
+ignore = [
+    "E501",  # ruff format sets the line length
+    "D1",  # docstrings are optional
+    "W191",  # ruff format indents with spaces
+    "D206",  # ruff format indents docstrings with spaces
+    "D300",  # ruff format writes docstrings with triple double quotes
+    "RUF012",  # Django and DRF read class-level lists and dicts as declarative config
+]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings/*" = ["F403", "F405"]  # Django settings extend base.py with a star import
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
 
 [tool.ruff.lint.isort.sections]
 django = ["django"]

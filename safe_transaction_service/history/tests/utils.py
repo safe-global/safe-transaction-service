@@ -39,7 +39,7 @@ def just_test_if_mainnet_node() -> str:
 
 def skip_on(exception, reason="Test skipped due to a controlled exception"):
     """
-    Decorator to skip a test if an exception is raised instead of failing it
+    Skip a test if an exception is raised instead of failing it.
 
     :param exception:
     :param reason:
@@ -62,6 +62,8 @@ def skip_on(exception, reason="Test skipped due to a controlled exception"):
 
 def get_sent_event_types(send_events_mock: MagicMock) -> list[str]:
     """
+    Get the types of the events sent.
+
     :param send_events_mock: Mock of ``QueueService.send_events``
     :return: Types of every event sent through the mock
     """

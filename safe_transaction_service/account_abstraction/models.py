@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 class UserOperation(models.Model):
     """
-    EIP 4337 UserOperation
+    EIP 4337 UserOperation.
 
     https://www.erc4337.io/docs/understanding-ERC-4337/user-operation
     """
@@ -65,10 +65,11 @@ class UserOperation(models.Model):
     def paymaster_and_data(self) -> HexBytes | None:
         if self.paymaster and self.paymaster_data:
             return HexBytes(HexBytes(self.paymaster) + HexBytes(self.paymaster_data))
+        return None
 
     def to_user_operation(self, add_tx_metadata: bool = False) -> UserOperationClass:
         """
-        Returns a safe-eth-py UserOperation object
+        Return a safe-eth-py UserOperation object.
 
         :param add_tx_metadata: If `True` more database queries will be performed to get the transaction metadata
         :return: safe-eth-py `UserOperation`
@@ -107,6 +108,8 @@ class UserOperation(models.Model):
 
     def to_safe_operation(self) -> SafeOperationClass:
         """
+        Build a ``SafeOperation`` from this ``UserOperation``.
+
         :return: SafeOperation built from UserOperation
         :raises: ValueError
         """
@@ -160,7 +163,8 @@ class SafeOperation(TimeStampedModel):
 
     def build_signature_prefix(self) -> bytes:
         """
-        `UserOperation` `signature` is used to store data for the `SafeOperation`
+        `UserOperation` `signature` is used to store data for the `SafeOperation`.
+
         First 6 bytes of the signature are `SafeOperation` `valid_after` and next 6 are `valid_until`
         Real user signature is after those 12 bytes
 
@@ -179,7 +183,8 @@ class SafeOperation(TimeStampedModel):
 
     def build_signature(self) -> bytes:
         """
-        `UserOperation` `signature` is used to store data for the `SafeOperation`
+        `UserOperation` `signature` is used to store data for the `SafeOperation`.
+
         First 6 bytes of the signature are `SafeOperation` `valid_after` and next 6 are `valid_until`
         Real user signature is after those 12 bytes
 

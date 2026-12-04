@@ -12,6 +12,7 @@ class TaskTimeoutException(Exception):
 def task_timeout(timeout_seconds: int, raise_exception: bool | None = False):
     """
     Catches Timeout exceptions and logs a clear, task-specific message.
+
     Ensures better tracking of hard limit errors and maintains consistent log formatting,
     improving visibility beyond Celery's generic error output.
 

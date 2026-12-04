@@ -22,7 +22,7 @@ def close_unusable_or_obsolete_connections() -> None:
 
     :return:
     """
-    from django.db import connections
+    from django.db import connections  # noqa: PLC0415
 
     for conn in connections.all(initialized_only=True):
         if not conn.in_atomic_block:

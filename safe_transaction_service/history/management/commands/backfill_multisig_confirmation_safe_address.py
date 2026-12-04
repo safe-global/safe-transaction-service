@@ -24,9 +24,7 @@ APPROVED_HASH = SafeSignatureType.APPROVED_HASH.value
 
 @dataclass
 class ApprovalSafeAddresses:
-    """
-    Safe addresses found for the approvals stored without them
-    """
+    """Safe addresses found for the approvals stored without them."""
 
     # Approvals with exactly one matching ``approveHash``
     safe_address_by_id: dict[int, ChecksumAddress] = field(default_factory=dict)
@@ -93,6 +91,8 @@ class Command(BaseCommand):
         ethereum_tx_ids: list[bytes],
     ) -> dict[tuple[HexBytes, HexBytes], list[tuple[ChecksumAddress | None, str]]]:
         """
+        Get the Safe of every ``approveHash`` call in the ethereum txs.
+
         :return: ``(owner, Safe)`` of every ``approveHash`` call in the ethereum txs,
             by ``(ethereum tx hash, approved hash)``. Events (L2) carry the owner,
             traces (L1) do not, so it is ``None`` for them
@@ -116,6 +116,8 @@ class Command(BaseCommand):
         self, dry_run: bool, batch_size: int
     ) -> ApprovalSafeAddresses:
         """
+        Find the Safe addresses of the approvals stored without them.
+
         :return: Safe addresses found for the approvals stored without them
         """
         approvals_without_safe_address = (
@@ -207,6 +209,8 @@ class Command(BaseCommand):
         fields: list[str],
     ) -> Iterator[tuple]:
         """
+        Iterate the approvals with their Safe address.
+
         A dry run does not write the Safe addresses it finds, so they are taken from
         ``approval_safe_addresses`` when the stored one is empty
 
@@ -230,9 +234,10 @@ class Command(BaseCommand):
         batch_size: int,
     ) -> set[HexBytes]:
         """
-        Unbound approvals made on the Safe of an existing transaction are created
-        again, so the post save signal binds them and the transaction becomes
-        trusted, as for any new confirmation
+        Create again the unbound approvals made on the Safe of an existing transaction.
+
+        The post save signal binds them and the transaction becomes trusted, as for
+        any new confirmation
 
         :return: Hashes of the transactions approvals were bound to
         """
@@ -257,8 +262,8 @@ class Command(BaseCommand):
                     ]
                 ).values_list("safe_tx_hash", "safe")
             }
-            for confirmation_id, safe_address, safe_tx_hash in approval_batch:
-                safe_tx_hash = HexBytes(safe_tx_hash)
+            for confirmation_id, safe_address, stored_safe_tx_hash in approval_batch:
+                safe_tx_hash = HexBytes(stored_safe_tx_hash)
                 if not safe_address or safe_address != transaction_safe_by_hash.get(
                     safe_tx_hash
                 ):
@@ -279,6 +284,8 @@ class Command(BaseCommand):
         confirmation_id: int, safe_address: ChecksumAddress
     ) -> bool:
         """
+        Create the approval again.
+
         :return: ``False`` if the approval no longer exists, as the indexer can
             replace it while the command runs
         """
@@ -302,7 +309,10 @@ class Command(BaseCommand):
         self, approval_safe_addresses: ApprovalSafeAddresses, dry_run: bool
     ) -> dict[HexBytes, list[int]]:
         """
+        Unbind the approvals made on another Safe.
+
         An approval made on another Safe is never valid for the transaction.
+
         Approvals whose Safe could not be found are kept bound and counted.
 
         :return: Ids of the unbound approvals, by hash of their transaction
@@ -369,6 +379,8 @@ class Command(BaseCommand):
         dry_run: bool,
     ) -> int:
         """
+        Untrust the transactions left with no confirmation.
+
         A pending transaction not proposed by a delegate, left with no confirmation
         once the approvals made on another Safe are unbound, was only trusted
         because of them. Transactions that got an approval bound in this run keep

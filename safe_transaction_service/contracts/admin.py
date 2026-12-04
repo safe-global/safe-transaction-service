@@ -66,6 +66,7 @@ class ContractAdmin(AdvancedAdminSearchMixin, admin.ModelAdmin):
     def abi_relevance(self, obj: Contract):
         if obj.contract_abi_id:
             return obj.contract_abi.relevance
+        return None
 
     @admin.display(boolean=True)
     def has_abi(self, obj: Contract) -> bool:

@@ -9,6 +9,8 @@ class Coingecko404(CoingeckoRequestError):
 
 class CoingeckoRateLimitError(CoingeckoRequestError):
     """
+    Coingecko rate limit error.
+
     {
     "status": {
         "error_code": 429,

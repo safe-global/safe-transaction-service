@@ -32,9 +32,7 @@ CLOSE_TIMEOUT_SECONDS = 5
 
 
 class SerializedEvent(NamedTuple):
-    """
-    Serialized event ready to publish, also kept in the unsent buffer
-    """
+    """Serialized event ready to publish, also kept in the unsent buffer."""
 
     body: bytes
     routing_key: str
@@ -45,8 +43,9 @@ class SerializedEvent(NamedTuple):
 
 class BaseQueueService:
     """
-    Common behavior for the real and the mocked queue services. Subclasses
-    only implement ``send_events``, and ``close`` if they hold connections.
+    Common behavior for the real and the mocked queue services.
+
+    Subclasses only implement ``send_events``, and ``close`` if they hold connections.
     """
 
     def send_events(self, payloads: list[dict[str, Any]]) -> int:
@@ -57,8 +56,9 @@ class BaseQueueService:
 
     def send_event(self, payload: dict[str, Any]) -> int:
         """
-        Serialize and publish payload. On failure, buffer it.
-        On success, also flush any previously buffered events.
+        Serialize and publish payload.
+
+        On failure, buffer it. On success, also flush any previously buffered events.
 
         :return: number of events published (1 + any flushed unsent)
         """
@@ -66,9 +66,10 @@ class BaseQueueService:
 
     def send_events_on_commit(self, payloads: list[dict[str, Any]]) -> None:
         """
-        Publish ``payloads`` only once the current database transaction is
-        committed, so consumers can never observe an event before the data
-        backing it is visible. If no transaction is open, publish immediately.
+        Publish ``payloads`` only once the current database transaction is committed.
+
+        This way consumers can never observe an event before the data backing it
+        is visible. If no transaction is open, publish immediately.
         If the transaction is rolled back, the events are discarded.
 
         Payloads must be built eagerly by the caller (inside the transaction)
@@ -150,10 +151,12 @@ class QueueService(BaseQueueService):
     @staticmethod
     def _log_publish_retry(exc: Exception, interval: float) -> None:
         """
-        Called by kombu before each retry: once for the publish error and once
-        per failed reconnect attempt. On a connection error kombu drops the
-        socket without an AMQP close and the retry usually works, so this is
-        the only trace of the error.
+        Log a publish retry.
+
+        kombu calls it before each retry: once for the publish error and once per failed reconnect attempt.
+
+        On a connection error kombu drops the socket without an AMQP close and the retry
+        usually works, so this is the only trace of the error.
 
         :param exc: Error that made kombu retry
         :param interval: Seconds kombu waits before the retry
@@ -162,8 +165,9 @@ class QueueService(BaseQueueService):
 
     def _try_publish(self, producer: Producer, event: SerializedEvent) -> bool:
         """
-        Attempt to publish one pre-serialized JSON event with the given
-        producer. Returns True on success, never raises.
+        Attempt to publish one pre-serialized JSON event with the given producer.
+
+        Returns True on success, never raises.
         """
         try:
             producer.publish(
@@ -197,14 +201,15 @@ class QueueService(BaseQueueService):
                 event.body,
             )
             return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning("Failed to publish event: %s", exc)
             return False
 
     def _publish_events(self, events: list[SerializedEvent]) -> int:
         """
-        Publish pre-serialized events in order, acquiring a producer from the
-        pool only once. Stops on the first failure, never raises.
+        Publish pre-serialized events in order, acquiring a producer from the pool only once.
+
+        Stops on the first failure, never raises.
 
         :param events: Events to publish
         :return: Number of events published
@@ -216,7 +221,7 @@ class QueueService(BaseQueueService):
                     if not self._try_publish(producer, event):
                         break
                     total += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             # With `block=False`, an exhausted pool raises `LimitExceeded`,
             # which is NOT an `OperationalError` — catch everything so
             # unpublished events are always buffered by the caller
@@ -225,10 +230,10 @@ class QueueService(BaseQueueService):
 
     def send_events(self, payloads: list[dict[str, Any]]) -> int:
         """
-        Serialize and publish several payloads, acquiring a producer from the
-        pool only once. Never raises: from the first failed event on, events
-        are buffered, preserving order. On full success, also flush any
-        previously buffered events.
+        Serialize and publish several payloads, acquiring a producer from the pool only once.
+
+        Never raises: from the first failed event on, events are buffered, preserving
+        order. On full success, also flush any previously buffered events.
 
         Events carry the ``x-safe-req-id`` of the request being served, if any.
         Buffered events keep their own when flushed later.
@@ -249,7 +254,7 @@ class QueueService(BaseQueueService):
                     )
                 )
             except Exception:
-                logger.error("Cannot serialize payload %s", payload, exc_info=True)
+                logger.exception("Cannot serialize payload %s", payload)
         if not events:
             return 0 + self.send_unsent_events()
         total = self._publish_events(events)
@@ -295,6 +300,7 @@ class QueueService(BaseQueueService):
     def close(self) -> None:
         """
         Send buffered events, then AMQP close every open connection.
+
         ``force_close_all`` alone drops the sockets, and the broker logs them
         as unexpectedly closed.
         """
@@ -303,7 +309,7 @@ class QueueService(BaseQueueService):
             for conn in self._open_connections():
                 try:
                     self.connection_pool.close_resource(conn)
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     logger.warning("Could not close broker connection: %s", exc)
         if self.unsent_events:
             logger.warning("Dropping %d unsent events", len(self.unsent_events))
@@ -330,8 +336,6 @@ def get_queue_service() -> BaseQueueService:
 
 
 def close_queue_service() -> None:
-    """
-    For process exit hooks: close the queue service only if it was built.
-    """
+    """For process exit hooks: close the queue service only if it was built."""
     if get_queue_service.cache_info().currsize:
         get_queue_service().close()

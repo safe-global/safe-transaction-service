@@ -29,7 +29,7 @@ def clear_contract_cache(
     sender: type[Model], instance: Contract, created: bool, **kwargs
 ) -> None:
     """
-    Clear Contract cache when a contract is updated
+    Clear Contract cache when a contract is updated.
 
     :param sender:
     :param instance:
@@ -47,7 +47,7 @@ def add_abi_in_tx_decoder(
     sender: type[Model], instance: ContractAbi, created: bool, **kwargs
 ) -> None:
     """
-    When a `ContractAbi` is saved, TxDecoder must be updated and caches must be flushed
+    When a `ContractAbi` is saved, TxDecoder must be updated and caches must be flushed.
 
     :param sender: ContractAbi
     :param instance: Instance of ContractAbi
@@ -55,12 +55,8 @@ def add_abi_in_tx_decoder(
     :param kwargs:
     :return:
     """
-
     clear_contracts_cache(instance.contracts.values_list("address", flat=True))
-    if instance.abi:
-        if is_db_tx_decoder_loaded():
-            db_tx_decoder = get_db_tx_decoder()
-            if db_tx_decoder.add_abi(instance.abi):
-                logger.info(
-                    "ABI for ContractAbi %s was loaded on the TxDecoder", instance
-                )
+    if instance.abi and is_db_tx_decoder_loaded():
+        db_tx_decoder = get_db_tx_decoder()
+        if db_tx_decoder.add_abi(instance.abi):
+            logger.info("ABI for ContractAbi %s was loaded on the TxDecoder", instance)

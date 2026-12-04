@@ -3,6 +3,8 @@ import logging
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from django.conf import settings
+
 from eth_abi.exceptions import DecodingError
 from eth_typing import ChecksumAddress
 from eth_utils import event_abi_to_log_topic
@@ -68,8 +70,6 @@ class ProxyCreationData:
 class SafeServiceProvider:
     def __new__(cls):
         if not hasattr(cls, "instance"):
-            from django.conf import settings
-
             ethereum_client = get_auto_ethereum_client()
             ethereum_tracing_client = (
                 EthereumClient(settings.ETHEREUM_TRACING_NODE_URL)
@@ -92,6 +92,8 @@ class SafeService:
         ethereum_tracing_client: EthereumClient | None,
     ):
         """
+        Set up the Safe service.
+
         :param ethereum_client: Used for regular RPC calls
         :param ethereum_tracing_client: Used for RPC calls requiring trace methods. It's required to get
             next or previous traces for a given `InternalTx` if not found on database
@@ -129,6 +131,8 @@ class SafeService:
         self, safe_address: ChecksumAddress
     ) -> SafeCreationInfo | None:
         """
+        Get the creation info of a Safe.
+
         :param safe_address:
         :return: SafeCreation info for the provided ``safe_address``
         """
@@ -178,12 +182,11 @@ class SafeService:
                 singleton = proxy_creation_data.singleton
                 initializer = proxy_creation_data.initializer
                 salt_nonce = proxy_creation_data.salt_nonce
-            if not (singleton and initializer):
-                if setup_internal_tx := self._get_next_internal_tx(
-                    creation_internal_tx
-                ):
-                    singleton = setup_internal_tx.to
-                    initializer = setup_internal_tx.data
+            if not (singleton and initializer) and (
+                setup_internal_tx := self._get_next_internal_tx(creation_internal_tx)
+            ):
+                singleton = setup_internal_tx.to
+                initializer = setup_internal_tx.data
         except InternalTx.DoesNotExist:
             return None
         except OSError as exc:
@@ -212,6 +215,8 @@ class SafeService:
 
     def get_safe_info(self, safe_address: ChecksumAddress) -> SafeInfo:
         """
+        Get the ``SafeInfo`` of a Safe.
+
         :param safe_address:
         :return: SafeInfo for the provided `safe_address`. First tries database, if not
             found or if `nonce=0` it will try blockchain
@@ -230,6 +235,8 @@ class SafeService:
 
     def get_safe_info_from_blockchain(self, safe_address: ChecksumAddress) -> SafeInfo:
         """
+        Get the ``SafeInfo`` of a Safe from the blockchain.
+
         :param safe_address:
         :return: SafeInfo from blockchain
         """
@@ -266,8 +273,10 @@ class SafeService:
         to: ChecksumAddress | None,
     ) -> ProxyCreationData | None:
         """
-        Process creation data and return the proper one for the provided Safe, as for L2s multiple deployments
-        can be present in the data, so we need to check the events and match them with the decoded data.
+        Process creation data and return the proper one for the provided Safe.
+
+        For L2s multiple deployments can be present in the data, so we need to check
+        the events and match them with the decoded data.
 
         :param safe_address:
         :param data: creation calldata, could hold more than one deployment (`MultiSend`, relayers...)
@@ -275,7 +284,6 @@ class SafeService:
         :param to: contract called with `data`, used to detect relayers
         :return: ProxyCreationData for the provided Safe
         """
-
         proxy_creation_data_list = self._decode_creation_data(data, to)
 
         if not proxy_creation_data_list:
@@ -339,7 +347,9 @@ class SafeService:
 
     def _decode_relay(self, data: bytes, to: ChecksumAddress | None) -> bytes:
         """
-        Try to unwrap the calldata forwarded by a supported relayer:
+        Try to unwrap the calldata forwarded by a supported relayer.
+
+        Supported relayers:
 
         - Gelato Relay 1Balance V2 ``sponsoredCallV2(_target, _data, ...)``
         - Rhinestone ``SafeRelayExecutor.execute(id, target, data)``, only when `to` is the Rhinestone contract,
@@ -415,8 +425,9 @@ class SafeService:
 
     def _decode_cpk_proxy_factory(self, data: bytes) -> ProxyCreationData | None:
         """
-        Decode contract creation function for Safe Contract Proxy Kit Safe deployments (function is different
-        from the regular ProxyFactory)
+        Decode contract creation function for Safe Contract Proxy Kit Safe deployments.
+
+        The function is different from the regular ProxyFactory
 
         More info: https://github.com/5afe/contract-proxy-kit
 

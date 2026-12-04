@@ -35,6 +35,8 @@ class TokenService:
 
     def get_trusted_token_addresses(self) -> frozenset[ChecksumAddress]:
         """
+        Get the addresses of every trusted token.
+
         :return: Set with the addresses of every trusted token. Cached in memory
             for ``TOKENS_TRUSTED_CACHE_TTL`` seconds.
         """
@@ -55,6 +57,8 @@ class TokenService:
 
     def is_trusted(self, token_address: ChecksumAddress) -> bool:
         """
+        Check if a token is trusted.
+
         :param token_address:
         :return: ``True`` if the token is trusted, ``False`` otherwise
         """

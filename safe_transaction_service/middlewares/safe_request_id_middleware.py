@@ -9,8 +9,10 @@ from safe_transaction_service.utils.request_context import (
 
 class SafeRequestIdMiddleware:
     """
-    Make the ``x-safe-req-id`` header set by the edge available to the code
-    serving the request (event publishing, logs) through a context variable.
+    Make the ``x-safe-req-id`` header available through a context variable.
+
+    The header is set by the edge, and the code serving the request (event
+    publishing, logs) reads it there.
     """
 
     def __init__(self, get_response):

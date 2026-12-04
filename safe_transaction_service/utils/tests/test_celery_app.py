@@ -18,8 +18,9 @@ from config.celery_app import app, close_db_connections
 class TestCeleryApp(SimpleTestCase):
     def _run_python(self, code: str, **kwargs) -> str:
         """
-        Run ``code`` in a fresh interpreter, so modules imported by the test run do
-        not hide import order problems. It inherits the environment by default.
+        Run ``code`` in a fresh interpreter, so modules imported by the test run do not hide import order problems.
+
+        It inherits the environment by default.
 
         :return: stdout of the process
         """
@@ -40,10 +41,11 @@ class TestCeleryApp(SimpleTestCase):
 
     def test_shared_tasks_use_project_app_in_new_threads(self):
         """
-        Django startup alone must bind ``shared_task`` tasks to the project app, also
-        in threads other than the one that imported it (e.g. web request greenlets).
-        Covers the ``config.wsgi`` order: ``config`` is imported before
-        ``DJANGO_SETTINGS_MODULE`` is set, and after ``current_app`` was read
+        Django startup alone must bind ``shared_task`` tasks to the project app.
+
+        This also holds in threads other than the one that imported it (e.g. web
+        request greenlets). Covers the ``config.wsgi`` order: ``config`` is imported
+        before ``DJANGO_SETTINGS_MODULE`` is set, and after ``current_app`` was read
         """
         code = """
 import os
@@ -92,9 +94,10 @@ thread.join()
 
     def test_celery_beat_admin_uses_project_app_in_new_threads(self):
         """
-        django-celery-beat admin reads Celery's ``current_app`` on every request, so
-        the task dropdown and the "Run selected tasks" action must get the project app
-        in threads other than the main one (web requests)
+        django-celery-beat admin reads Celery's ``current_app`` on every request.
+
+        The task dropdown and the "Run selected tasks" action must then get the project
+        app in threads other than the main one (web requests)
         """
         code = """
 import threading
@@ -141,10 +144,7 @@ thread.join()
         )
 
     def test_control_and_event_queues_are_durable_and_not_exclusive(self):
-        """
-        Control and event queues are durable and not exclusive, and Celery can build
-        the control mailbox
-        """
+        """Control and event queues are durable and not exclusive, and Celery can build the control mailbox."""
         mailbox = app.control.mailbox
 
         self.assertTrue(mailbox.queue_durable)
@@ -154,8 +154,10 @@ thread.join()
 
     def test_prefetch_count_not_reduced_after_broker_connection_loss(self):
         """
-        A worker that loses the broker connection while running tasks reconnects with
-        its full prefetch count, and finished tasks do not try to restore it
+        A worker reconnects to the broker with its full prefetch count.
+
+        This holds when it loses the connection while running tasks, and finished
+        tasks do not try to restore the count
         """
         concurrency = 100
         prefetch_multiplier = 2

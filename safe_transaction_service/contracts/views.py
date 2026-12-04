@@ -16,9 +16,7 @@ from .signals import get_contract_cache_key
     description="Please migrate to the new [safe-decoder-service](https://docs.safe.global/core-api/safe-decoder-service-overview)",
 )
 class ContractView(RetrieveAPIView):
-    """
-    Returns the relevant information of a known smart contract
-    """
+    """Returns the relevant information of a known smart contract."""
 
     lookup_field = "address"
     queryset = Contract.objects.select_related("contract_abi")
@@ -44,9 +42,7 @@ class ContractView(RetrieveAPIView):
     description="Please migrate to the new [safe-decoder-service](https://docs.safe.global/core-api/safe-decoder-service-overview)",
 )
 class ContractsView(ListAPIView):
-    """
-    Returns the list of known smart contracts with their ABI’s
-    """
+    """Returns the list of known smart contracts with their ABI’s."""
 
     filter_backends = [
         django_filters.rest_framework.DjangoFilterBackend,

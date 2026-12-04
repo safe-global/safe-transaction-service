@@ -70,7 +70,7 @@ class TestQueueService(TestCase):
         self.assertEqual(msg.properties["app_id"], EVENTS_APP_ID)
 
     def test_buffered_event_keeps_its_timestamp(self):
-        """A buffered event is published with its creation time, not the flush time"""
+        """A buffered event is published with its creation time, not the flush time."""
         buffered_at_seconds = 1_767_268_800
         flushed_at_seconds = buffered_at_seconds + 300
         queue_service = QueueService()
@@ -213,7 +213,7 @@ class TestQueueService(TestCase):
         self.assertEqual(callbacks, [])
 
     def test_send_events_sets_safe_req_id(self):
-        """Events published during a request carry its id as an AMQP header"""
+        """Events published during a request carry its id as an AMQP header."""
         queue_service = QueueService()
         self.enterContext(safe_req_id_context(SAFE_REQ_ID))
         payloads = [{"message": f"event {i}"} for i in range(2)]
@@ -225,13 +225,13 @@ class TestQueueService(TestCase):
             self.assertEqual(msg.properties["app_id"], EVENTS_APP_ID)
 
     def test_send_events_without_safe_req_id(self):
-        """Events published outside a request (Celery tasks, indexers) have no header"""
+        """Events published outside a request (Celery tasks, indexers) have no header."""
         queue_service = QueueService()
         queue_service.send_events([{"message": "no request"}])
         self.assertNotIn(SAFE_REQ_ID_HEADER, self._get_raw_message().headers)
 
     def test_buffered_event_keeps_its_safe_req_id(self):
-        """A buffered event keeps its own id when flushed during another request"""
+        """A buffered event keeps its own id when flushed during another request."""
         queue_service = QueueService()
         queue_service.clear_unsent_events()
         with (
@@ -260,9 +260,7 @@ class TestQueueService(TestCase):
         self.assertEqual(self._make_queue_service()._open_connections(), [])
 
     def test_exchange_restored_after_broker_loses_it(self):
-        """
-        After a broker restart, the next publish declares the exchange again.
-        """
+        """After a broker restart, the next publish declares the exchange again."""
         queue_service = self._make_queue_service()
         queue_service.send_event({"message": "before"})
         self.assertEqual(self._get_message(), {"message": "before"})
@@ -290,9 +288,7 @@ class TestQueueService(TestCase):
         self.assertEqual(self._get_message(), {"message": "after 3"})
 
     def test_exchange_declared_once_per_connection(self):
-        """
-        The exchange is declared on the first publish of a connection only.
-        """
+        """The exchange is declared on the first publish of a connection only."""
         queue_service = self._make_queue_service()
         with mock.patch.object(
             Exchange, "declare", autospec=True, side_effect=Exchange.declare
@@ -333,10 +329,7 @@ class TestQueueService(TestCase):
         self.assertEqual(len(queue_service.unsent_events), 1)
 
     def test_declare_failure_buffers_and_retries(self):
-        """
-        A failing exchange declaration buffers the event, and the next publish
-        sends both events in order.
-        """
+        """A failing exchange declaration buffers the event, and the next publish sends both events in order."""
         queue_service = self._make_queue_service()
         with mock.patch.object(Exchange, "declare", side_effect=OSError):
             self.assertEqual(queue_service.send_event({"message": "1"}), 0)
@@ -398,11 +391,15 @@ class TestQueueService(TestCase):
         with mock.patch.object(QueueService, "_try_publish", return_value=False):
             queue_service.send_event({"message": "buffered"})
 
-        with mock.patch.object(
-            QueueService, "_publish_events", side_effect=lambda events: gevent.sleep(1)
+        with (
+            mock.patch.object(
+                QueueService,
+                "_publish_events",
+                side_effect=lambda events: gevent.sleep(1),
+            ),
+            self.assertLogs(queue_service_module.logger, level="WARNING") as logs,
         ):
-            with self.assertLogs(queue_service_module.logger, level="WARNING") as logs:
-                queue_service.close()
+            queue_service.close()
         self.assertEqual(len(queue_service.unsent_events), 1)
         self.assertIn("Dropping 1 unsent events", logs.output[-1])
 
@@ -425,8 +422,9 @@ class TestCloseQueueService(SimpleTestCase):
 
 class TestBuildRoutingKey(SimpleTestCase):
     """
-    The routing key is the contract consumers bind their queues against,
-    so its shape must stay stable. These tests pin the format.
+    The routing key is the contract consumers bind their queues against, so its shape must stay stable.
+
+    These tests pin the format.
     """
 
     def test_full_payload_renders_chainid_type_address(self):

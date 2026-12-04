@@ -27,7 +27,7 @@ def get_contract_logo_path(instance: Contract, filename):
 
 def get_file_storage():
     if settings.AWS_CONFIGURED:
-        from django_s3_storage.storage import S3Storage
+        from django_s3_storage.storage import S3Storage  # noqa: PLC0415
 
         return S3Storage()
     else:
@@ -48,8 +48,9 @@ def validate_abi(value: dict[str, Any]):
 
 class ContractAbi(models.Model):
     """
-    This model holds contract ABIs. Contract ABIS don't have to be tied to a contract
-    (e.g. generic ERC20/721 ABI)
+    Contract ABIs.
+
+    Contract ABIS don't have to be tied to a contract (e.g. generic ERC20/721 ABI)
     """
 
     abi = JSONField(validators=[validate_abi])
@@ -62,13 +63,10 @@ class ContractAbi(models.Model):
     def __str__(self):
         return f"ContractABI {self.relevance} - {self.description}"
 
-    def abi_functions(self) -> list[str]:
-        return [x["name"] for x in self.abi if x["type"] == "function"]
-
     def save(self, *args, **kwargs) -> None:
-        if update_fields := kwargs.get("update_fields"):
-            if "abi_hash" not in update_fields:
-                update_fields.append("abi_hash")
+        update_fields = kwargs.get("update_fields")
+        if update_fields and "abi_hash" not in update_fields:
+            update_fields.append("abi_hash")
         if isinstance(self.abi, str):
             self.abi = json.loads(self.abi)
         self.abi_hash = fast_keccak(
@@ -82,6 +80,9 @@ class ContractAbi(models.Model):
         except self.__class__.DoesNotExist:
             pass
         return super().save(*args, **kwargs)
+
+    def abi_functions(self) -> list[str]:
+        return [x["name"] for x in self.abi if x["type"] == "function"]
 
 
 class ContractQuerySet(models.QuerySet):
@@ -112,7 +113,6 @@ class ContractQuerySet(models.QuerySet):
 class Contract(models.Model):
     """Tracks known contract addresses with optional ABI and branding metadata."""
 
-    objects = ContractQuerySet.as_manager()
     address = EthereumAddressBinaryField(primary_key=True)
     name = models.CharField(max_length=200, blank=True, default="")
     display_name = models.CharField(max_length=200, blank=True, default="")
@@ -134,6 +134,8 @@ class Contract(models.Model):
     )
     # Trusted for doing delegate calls, as it's very dangerous doing delegate calls to other contracts
     trusted_for_delegate_call = models.BooleanField(default=False)
+
+    objects = ContractQuerySet.as_manager()
 
     def __str__(self):
         has_abi = self.contract_abi_id is not None

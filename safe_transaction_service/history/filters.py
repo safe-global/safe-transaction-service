@@ -19,7 +19,7 @@ class DelegateListFilter(filters.FilterSet):
 
     def filter_queryset(self, queryset):
         # Check at least one value is present
-        for _name, value in self.form.cleaned_data.items():
+        for value in self.form.cleaned_data.values():
             if value:
                 return super().filter_queryset(queryset)
         raise ValidationError("At least one query param must be provided")

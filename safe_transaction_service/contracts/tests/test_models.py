@@ -19,11 +19,13 @@ class TestContractAbi(TestCase):
         self.assertIsNotNone(contract_abi.abi_hash)
         self.assertGreater(len(str(contract_abi)), 1)
 
-        with self.assertRaisesMessage(IntegrityError, "violates unique constraint"):
-            with atomic():
-                ContractAbi.objects.create(
-                    abi=json.dumps(abi), description="another testing"
-                )
+        with (
+            self.assertRaisesMessage(IntegrityError, "violates unique constraint"),
+            atomic(),
+        ):
+            ContractAbi.objects.create(
+                abi=json.dumps(abi), description="another testing"
+            )
 
         ContractAbi.objects.create(abi={}, description="testing 3")
 
@@ -43,9 +45,7 @@ class TestContractAbi(TestCase):
 
 class TestContract(TestCase):
     def test_with_logo_without_logo(self):
-        """
-        Contracts are split between `with_logo` and `without_logo` by the logo field
-        """
+        """Contracts are split between `with_logo` and `without_logo` by the logo field."""
         contract = ContractFactory(logo="")
         self.assertIn("without logo", str(contract))
         self.assertEqual(Contract.objects.with_logo().count(), 0)

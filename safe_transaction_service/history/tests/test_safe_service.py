@@ -9,6 +9,7 @@ from hexbytes import HexBytes
 from safe_eth.eth.constants import NULL_ADDRESS
 from safe_eth.eth.contracts import get_proxy_factory_V1_5_0_contract
 from safe_eth.eth.ethereum_client import TracingManager
+from safe_eth.eth.tests.mocks.mock_internal_txs import creation_internal_txs
 from safe_eth.safe.tests.safe_test_case import SafeTestCaseMixin
 from web3 import Web3
 
@@ -29,7 +30,7 @@ from .mocks.mocks_safe_creation import (
     multisend_creation_mock,
     rhinestone_relay_creation_mock,
 )
-from .mocks.traces import create_trace, creation_internal_txs
+from .mocks.traces import create_trace
 
 
 class TestSafeService(SafeTestCaseMixin, TestCase):
@@ -37,9 +38,7 @@ class TestSafeService(SafeTestCaseMixin, TestCase):
         self.safe_service = SafeServiceProvider()
 
     def test_get_safe_creation_info(self):
-        """
-        get_safe_creation_info should only return the TX of type CREATE
-        """
+        """get_safe_creation_info should only return the TX of type CREATE."""
         random_address = Account.create().address
         self.assertIsNone(self.safe_service.get_safe_creation_info(random_address))
 
@@ -67,9 +66,7 @@ class TestSafeService(SafeTestCaseMixin, TestCase):
         self.assertIsInstance(safe_creation_info, SafeCreationInfo)
 
     def test_get_safe_creation_info_with_tracing(self):
-        """
-        Traces are not stored on DB, so they must be recovered from the node
-        """
+        """Traces are not stored on DB, so they must be recovered from the node."""
         random_address = Account.create().address
         self.assertIsNone(self.safe_service.get_safe_creation_info(random_address))
 
@@ -99,8 +96,9 @@ class TestSafeService(SafeTestCaseMixin, TestCase):
 
     def test_get_safe_creation_info_without_tracing_but_with_proxy_factory(self):
         """
-        Tracing is not used, so traces must be fetched from DB if possible. L2 indexer "emulates" creation traces
-        if ``ProxyCreation`` event is detected (ProxyFactory used)
+        Tracing is not used, so traces must be fetched from DB if possible.
+
+        L2 indexer "emulates" creation traces if ``ProxyCreation`` event is detected (ProxyFactory used)
 
         :return:
         """
@@ -133,12 +131,12 @@ class TestSafeService(SafeTestCaseMixin, TestCase):
 
     def test_get_safe_creation_info_without_tracing_nor_proxy_factory(self):
         """
-        Tracing is not used, so traces must be fetched from DB if possible. L2 indexer cannot "emulate" creation traces
-        as ProxyFactory was not used
+        Tracing is not used, so traces must be fetched from DB if possible.
+
+        L2 indexer cannot "emulate" creation traces as ProxyFactory was not used
 
         :return:
         """
-
         random_address = Account.create().address
         creation_trace = InternalTxFactory(
             contract_address=random_address,
@@ -247,12 +245,14 @@ class TestSafeService(SafeTestCaseMixin, TestCase):
 
         # `execute(uint256,address,bytes)` is generic, only calls to the Rhinestone contract are unwrapped
         for to in (Account.create().address, None):
-            with self.subTest(to=to):
-                with self.assertLogs(safe_service_logger, level="WARNING"):
-                    self.assertEqual(
-                        self.safe_service._decode_relay(rhinestone_data, to),
-                        rhinestone_data,
-                    )
+            with (
+                self.subTest(to=to),
+                self.assertLogs(safe_service_logger, level="WARNING"),
+            ):
+                self.assertEqual(
+                    self.safe_service._decode_relay(rhinestone_data, to),
+                    rhinestone_data,
+                )
 
         # Not relayed -> returned unchanged
         self.assertEqual(
@@ -361,6 +361,7 @@ class TestSafeService(SafeTestCaseMixin, TestCase):
     def test_decode_creation_data_v1_5_0(self):
         """
         1.5.0 ProxyFactory adds ``createProxyWithNonceL2`` and ``createChainSpecificProxyWithNonceL2``.
+
         The legacy ``createProxyWithNonce`` keeps the same signature and must keep decoding too.
         """
         proxy_factory_contract = get_proxy_factory_V1_5_0_contract(Web3())

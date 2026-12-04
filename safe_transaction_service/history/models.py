@@ -194,6 +194,8 @@ class BulkCreateSignalMixin:
         ignore_conflicts: bool = False,
     ) -> int:
         """
+        Bulk create from a generator.
+
         Implementation in Django is not ok, as it will do `objs = list(objs)`. If objects come from a generator
         they will be brought to RAM. This approach is more RAM friendly.
 
@@ -221,6 +223,8 @@ class IndexingStatusManager(models.Manager):
 
     def set_erc20_721_indexing_status(self, block_number: int) -> bool:
         """
+        Set the ERC20/721 indexing block number.
+
         :param block_number:
         :return: `True` if updated, `False` otherwise
         """
@@ -235,6 +239,7 @@ class IndexingStatusManager(models.Manager):
     ) -> IndexingStatusAdvanceResult:
         """
         Move the indexing block number forward to `next_block_number` after indexing from `from_block_number`.
+
         It never moves backwards, as indexing runs can overlap.
 
         :param from_block_number: Block number the indexing run started from
@@ -256,6 +261,8 @@ class IndexingStatusManager(models.Manager):
 
     def rewind_erc20_721_indexing_status(self, block_number: int) -> int:
         """
+        Rewind the ERC20/721 indexing block number.
+
         :param block_number:
         :return: Number of rows rewound, `0` if the indexing block number was not higher than `block_number`
         """
@@ -268,12 +275,13 @@ class IndexingStatusManager(models.Manager):
 class IndexingStatus(models.Model):
     """Records the latest processed block for each indexing pipeline."""
 
-    objects = IndexingStatusManager()
     indexing_type = models.PositiveSmallIntegerField(
         primary_key=True,
         choices=[(tag.value, tag.name) for tag in IndexingStatusType],
     )
     block_number = models.PositiveIntegerField(db_index=True)
+
+    objects = IndexingStatusManager()
 
     def __str__(self):
         indexing_status_type = IndexingStatusType(self.indexing_type).name
@@ -282,8 +290,9 @@ class IndexingStatus(models.Model):
 
 class Chain(models.Model):
     """
-    This model keeps track of the chainId used to configure the service, to prevent issues if a wrong ethereum
-    RPC is configured later
+    Chain id used to configure the service.
+
+    It prevents issues if a wrong ethereum RPC is configured later.
     """
 
     chain_id = models.BigIntegerField(primary_key=True)
@@ -319,6 +328,8 @@ class EthereumBlockManager(BulkCreateSignalMixin, models.Manager):
         self, block: BlockData, confirmed: bool = False
     ) -> EthereumBlock:
         """
+        Create an ``EthereumBlock`` from a web3.py block.
+
         :param block: Block Dict returned by web3.py
         :param confirmed: If True we will not check for reorgs in the future
         :return: EthereumBlock model
@@ -358,6 +369,8 @@ class EthereumBlockManager(BulkCreateSignalMixin, models.Manager):
 class EthereumBlockQuerySet(models.QuerySet):
     def oldest_than(self, seconds: int):
         """
+        Get the blocks older than ``seconds``.
+
         :param seconds: Seconds
         :return: Blocks older than second, ordered by timestamp descending
         """
@@ -367,6 +380,8 @@ class EthereumBlockQuerySet(models.QuerySet):
 
     def not_confirmed(self):
         """
+        Get the blocks not confirmed.
+
         :return: Blocks not confirmed
         """
         queryset = self.filter(confirmed=False)
@@ -382,7 +397,6 @@ class EthereumBlockQuerySet(models.QuerySet):
 class EthereumBlock(models.Model):
     """Ethereum block header and metadata used for indexing and reorg handling."""
 
-    objects = EthereumBlockManager.from_queryset(EthereumBlockQuerySet)()
     number = models.PositiveIntegerField(primary_key=True)
     gas_limit = Uint256Field()
     gas_used = Uint256Field()
@@ -391,6 +405,8 @@ class EthereumBlock(models.Model):
     parent_hash = Keccak256Field(unique=True)
     # For reorgs, True if `current_block_number` - `number` >= MIN_CONFIRMATIONS
     confirmed = models.BooleanField(default=False)
+
+    objects = EthereumBlockManager.from_queryset(EthereumBlockQuerySet)()
 
     class Meta:
         indexes = [
@@ -486,6 +502,8 @@ class EthereumTxManager(BulkCreateSignalMixin, models.Manager):
 
     def account_abstraction_txs(self) -> RawQuerySet:
         """
+        Get the transactions with ERC4337 ``UserOperation`` events.
+
         :return: Transactions containing ERC4337 `UserOperation` event
         """
         # Use json.dumps to safely construct the JSON query string
@@ -539,6 +557,7 @@ class EthereumTx(TimeStampedModel):
     def success(self) -> bool | None:
         if self.status is not None:
             return self.status == 1
+        return None
 
     def update_with_block_and_receipt(
         self, ethereum_block: EthereumBlock, tx_receipt: dict[str, Any]
@@ -560,9 +579,12 @@ class EthereumTx(TimeStampedModel):
                     "transaction_index",
                 ]
             )
+        return None
 
     def get_deployed_proxies_from_logs(self) -> list[ChecksumAddress]:
         """
+        Get the proxies deployed on this transaction.
+
         :return: list of `SafeProxyFactory` proxies that emitted the `ProxyCreation` event on this transaction
         """
         return [
@@ -580,6 +602,8 @@ class EthereumTx(TimeStampedModel):
 class TokenTransferQuerySet(models.QuerySet):
     def token_address(self, address: ChecksumAddress):
         """
+        Filter by token address.
+
         :param address:
         :return: Results filtered by token_address
         """
@@ -587,6 +611,8 @@ class TokenTransferQuerySet(models.QuerySet):
 
     def to_or_from(self, address: ChecksumAddress):
         """
+        Filter the transfers sent or received by ``address``.
+
         :param address:
         :return: Transfers with to or from equal to the provided `address`
         """
@@ -617,6 +643,8 @@ class TokenTransferQuerySet(models.QuerySet):
 class TokenTransferManager(BulkCreateSignalMixin, models.Manager):
     def tokens_used_by_address(self, address: ChecksumAddress) -> list[ChecksumAddress]:
         """
+        Get the tokens an ``address`` has sent or received.
+
         :param address:
         :return: All the token addresses an `address` has sent or received
         """
@@ -626,6 +654,8 @@ class TokenTransferManager(BulkCreateSignalMixin, models.Manager):
 
     def fast_count(self, address: ChecksumAddress) -> int:
         """
+        Count the transfers of an address.
+
         :param address:
         :return: Optimized count using database indexes for the number of transfers for an address.
                  Transfers sent from an address to itself (not really common) will be counted twice
@@ -654,7 +684,6 @@ class TokenTransferManager(BulkCreateSignalMixin, models.Manager):
 class TokenTransfer(models.Model):
     """Abstract base model normalizing token transfer events across standards."""
 
-    objects = TokenTransferManager.from_queryset(TokenTransferQuerySet)()
     # Covered by the unique (ethereum_tx, log_index) index
     ethereum_tx = models.ForeignKey(
         EthereumTx, on_delete=models.CASCADE, db_index=False
@@ -665,6 +694,8 @@ class TokenTransfer(models.Model):
     _from = EthereumAddressBinaryField()
     to = EthereumAddressBinaryField()
     log_index = models.PositiveIntegerField()
+
+    objects = TokenTransferManager.from_queryset(TokenTransferQuerySet)()
 
     class Meta:
         abstract = True
@@ -758,13 +789,14 @@ class ERC20Transfer(TokenTransfer):
     @classmethod
     def from_decoded_event(cls, event_data: EventData) -> ERC20Transfer:
         """
-        Does not create the model, as it requires that `ethereum_tx` exists
+        Build an `ERC20Transfer` from a decoded event.
+
+        Does not create the model, as it requires that `ethereum_tx` exists.
 
         :param event_data:
         :return: `ERC20Transfer`
         :raises: ValueError
         """
-
         parameters = cls._prepare_parameters_from_decoded_event(event_data)
 
         if "value" in event_data["args"]:
@@ -796,11 +828,10 @@ class ERC721TransferManager(TokenTransferManager):
         exclude_spam: bool | None = None,
     ) -> list[tuple[ChecksumAddress, int]]:
         """
-        Returns erc721 owned by address, removing the ones sent
+        Return erc721 owned by address, removing the ones sent.
 
         :return: List of tuples(token_address: str, token_id: int)
         """
-
         owned_by_query = """
         SELECT Q1.address, Q1.token_id
         FROM (SELECT address,
@@ -878,13 +909,14 @@ class ERC721Transfer(TokenTransfer):
     @classmethod
     def from_decoded_event(cls, event_data: EventData) -> ERC721Transfer:
         """
-        Does not create the model, as it requires that `ethereum_tx` exists
+        Build an `ERC721Transfer` from a decoded event.
+
+        Does not create the model, as it requires that `ethereum_tx` exists.
 
         :param event_data:
         :return: `ERC721Transfer`
         :raises: ValueError
         """
-
         parameters = cls._prepare_parameters_from_decoded_event(event_data)
 
         if "tokenId" in event_data["args"]:
@@ -897,9 +929,7 @@ class ERC721Transfer(TokenTransfer):
 
     @property
     def value(self) -> Decimal:
-        """
-        Behave as a ERC20Transfer so it's easier to handle
-        """
+        """Behave as a ERC20Transfer so it's easier to handle."""
         return self.token_id
 
     def to_erc20_transfer(self):
@@ -923,7 +953,8 @@ class InternalTxManager(BulkCreateSignalMixin, models.Manager):
         self, trace: dict[str, Any], ethereum_tx: EthereumTx
     ) -> InternalTx:
         """
-        Build a InternalTx object from trace, but it doesn't insert it on database
+        Build a InternalTx object from trace, but it doesn't insert it on database.
+
         :param trace:
         :param ethereum_tx:
         :return: InternalTx not inserted
@@ -995,7 +1026,6 @@ class InternalTxManager(BulkCreateSignalMixin, models.Manager):
         :param internal_txs_decoded:
         :return: List of stored internal txs
         """
-
         if not internal_txs:
             logger.debug("No InternalTx to store")
             return []
@@ -1091,6 +1121,8 @@ class InternalTxManager(BulkCreateSignalMixin, models.Manager):
 class InternalTxQuerySet(models.QuerySet):
     def for_safe(self, safe_address: ChecksumAddress):
         """
+        Filter the internal txs of a Safe.
+
         :param safe_address:
         :return: Queryset of all InternalTx for one Safe with `safe_address`
         """
@@ -1118,6 +1150,8 @@ class InternalTxQuerySet(models.QuerySet):
 
     def ether_outgoing_txs_for_address(self, address: str):
         """
+        Get the ether transfers sent by ``address``.
+
         :param address:
         :return: Ether transfers sent by `address`, excluding self transfers. Self transfers
             are already returned by `ether_incoming_txs_for_address`. Transfers with `to=None`
@@ -1214,6 +1248,8 @@ class InternalTxQuerySet(models.QuerySet):
 
     def can_be_decoded(self):
         """
+        Get the internal txs that can be decoded.
+
         Every InternalTx can be decoded if:
             - Has data
             - InternalTx is not errored
@@ -1233,10 +1269,10 @@ class InternalTxQuerySet(models.QuerySet):
 class InternalTx(models.Model):
     """
     Represents an internal call trace produced while executing a Safe-related transaction.
+
     For L2 networks, as traces are not available, they are "simulated" from events.
     """
 
-    objects = InternalTxManager.from_queryset(InternalTxQuerySet)()
     # Covered by the unique (ethereum_tx, trace_address) index
     ethereum_tx = models.ForeignKey(
         EthereumTx,
@@ -1266,7 +1302,9 @@ class InternalTx(models.Model):
         choices=[(tag.value, tag.name) for tag in EthereumTxCallType],
     )  # Call
     trace_address = models.CharField(max_length=600)  # Stringified traceAddress
-    error = models.CharField(max_length=200, null=True)
+    error = models.CharField(max_length=200, null=True)  # noqa: DJ001
+
+    objects = InternalTxManager.from_queryset(InternalTxQuerySet)()
 
     class Meta:
         constraints = [
@@ -1383,6 +1421,8 @@ class InternalTxDecodedManager(BulkCreateSignalMixin, models.Manager):
 
     def out_of_order_for_safe(self, safe_address: ChecksumAddress) -> bool:
         """
+        Check if the internal txs of a Safe are out of order.
+
         A Safe is out of order when a processed internal tx is newer than its oldest
         pending one (e.g. a reindex found a tx missed by the RPC). Txs with the same
         timestamp are not compared, as several blocks can share a timestamp on chains
@@ -1416,6 +1456,8 @@ class InternalTxDecodedManager(BulkCreateSignalMixin, models.Manager):
 class InternalTxDecodedQuerySet(models.QuerySet):
     def for_safe(self, safe_address: ChecksumAddress):
         """
+        Filter the decoded internal txs of a Safe.
+
         :param safe_address:
         :return: Queryset of all InternalTxDecoded for one Safe with `safe_address`
         """
@@ -1431,6 +1473,8 @@ class InternalTxDecodedQuerySet(models.QuerySet):
 
     def order_by_processing_queue(self):
         """
+        Order the transactions to be processed.
+
         :return: Transactions ordered to be processed. First `setup` and then older transactions
         """
         return self.alias(
@@ -1447,6 +1491,8 @@ class InternalTxDecodedQuerySet(models.QuerySet):
 
     def pending_for_safes(self):
         """
+        Get the pending decoded internal txs.
+
         :return: Pending `InternalTxDecoded` sorted by block number and then transaction index inside the block
         """
         return (
@@ -1464,6 +1510,8 @@ class InternalTxDecodedQuerySet(models.QuerySet):
 
     def pending_for_safe(self, safe_address: ChecksumAddress):
         """
+        Get the pending decoded internal txs of a Safe.
+
         :return: Pending `InternalTxDecoded` sorted by block number and then transaction index inside the block
         """
         # Use denormalized safe_address field for efficient filtering (uses partial index)
@@ -1471,6 +1519,8 @@ class InternalTxDecodedQuerySet(models.QuerySet):
 
     def safes_pending_to_be_processed(self) -> QuerySet[ChecksumAddress]:
         """
+        Get the Safes with transactions pending to be processed.
+
         :return: List of Safe addresses that have transactions pending to be processed
         """
         # Use denormalized safe_address field (avoids JOIN with internal_tx)
@@ -1480,7 +1530,6 @@ class InternalTxDecodedQuerySet(models.QuerySet):
 class InternalTxDecoded(models.Model):
     """Holds decoded Safe contract call data for an internal transaction."""
 
-    objects = InternalTxDecodedManager.from_queryset(InternalTxDecodedQuerySet)()
     internal_tx = models.OneToOneField(
         InternalTx,
         on_delete=models.CASCADE,
@@ -1493,6 +1542,8 @@ class InternalTxDecoded(models.Model):
     # Denormalized from internal_tx._from for efficient querying
     # Allows partial index on (safe_address) WHERE processed=False
     safe_address = EthereumAddressBinaryField()
+
+    objects = InternalTxDecodedManager.from_queryset(InternalTxDecodedQuerySet)()
 
     class Meta:
         indexes = [
@@ -1549,6 +1600,8 @@ class InternalTxDecoded(models.Model):
 class MultisigTransactionManager(models.Manager):
     def last_nonce(self, safe: str) -> int | None:
         """
+        Get the nonce of the last executed transaction of a Safe.
+
         :param safe:
         :return: nonce of the last executed and mined transaction. It will be None if there's no transactions or none
         of them is mined
@@ -1562,13 +1615,15 @@ class MultisigTransactionManager(models.Manager):
         )
         if nonce_query:
             return nonce_query["nonce"]
+        return None
 
     def last_valid_transaction(self, safe: str) -> MultisigTransaction | None:
         """
-        Find last transaction where signers match the owners registered for that Safe. Transactions out of sync
-        have an invalid `safeNonce`, so `safeTxHash` is not valid and owners recovered from the signatures wouldn't be
-        valid. We exclude `Approved hashes` and `Contract signatures` as that owners are not retrieved using the
-        signature, so they will show the right owner even if `safeNonce` is not valid
+        Find last transaction where signers match the owners registered for that Safe.
+
+        Transactions out of sync have an invalid `safeNonce`, so `safeTxHash` is not valid and owners recovered from
+        the signatures wouldn't be valid. We exclude `Approved hashes` and `Contract signatures` as that owners are
+        not retrieved using the signature, so they will show the right owner even if `safeNonce` is not valid
 
         :param safe:
         :return: Last valid indexed transaction mined
@@ -1618,7 +1673,7 @@ class MultisigTransactionManager(models.Manager):
 
     def not_indexed_metadata_contract_addresses(self):
         """
-        Find contracts with metadata (abi, contract name) not indexed
+        Find contracts with metadata (abi, contract name) not indexed.
 
         :return:
         """
@@ -1643,6 +1698,8 @@ class MultisigTransactionQuerySet(models.QuerySet):
 
     def transactions_via_indexer(self):
         """
+        Filter the transactions created by the indexer.
+
         :return: Transactions created by the indexer, with no origin and no proposer.
             They hold no user data, so they can be recreated from the blockchain
         """
@@ -1650,6 +1707,8 @@ class MultisigTransactionQuerySet(models.QuerySet):
 
     def transactions_via_api(self):
         """
+        Filter the transactions proposed using the API.
+
         :return: Transactions proposed by users using the API. The API stores an
             empty origin if none is provided, so the proposer is also checked
         """
@@ -1681,11 +1740,10 @@ class MultisigTransactionQuerySet(models.QuerySet):
 
     def with_confirmations_required(self):
         """
-        Add confirmations required for execution when the tx was mined (threshold of the Safe at that point)
+        Add confirmations required for execution when the tx was mined (threshold of the Safe at that point).
 
         :return: queryset with `confirmations_required: int` field
         """
-
         """
         SafeStatus works the following way:
             - First entry of any Multisig Transactions is `execTransaction`, that increments the nonce.
@@ -1744,6 +1802,8 @@ class MultisigTransactionQuerySet(models.QuerySet):
 
     def queued(self, safe_address: str):
         """
+        Get the queued transactions of a Safe.
+
         :return: Transactions not executed with safe-nonce greater than the last executed nonce. If no transaction is
         executed every transaction is returned
         """
@@ -1817,6 +1877,8 @@ class MultisigTransaction(TimeStampedModel):
 
     def to_dict(self) -> dict:
         """
+        Convert the transaction to a dict.
+
         :return: MultisigTransaction as dict
         """
         safe_tx_hash_str = to_0x_hex_str(HexBytes(self.safe_tx_hash))
@@ -1866,7 +1928,9 @@ class MultisigTransaction(TimeStampedModel):
 
     def data_should_be_decoded(self) -> bool:
         """
-        Decoding could lead people to be tricked, and this is real critical when using DELEGATE_CALL as the operation
+        Check if the data should be decoded.
+
+        Decoding could lead people to be tricked, and this is real critical when using DELEGATE_CALL as the operation.
 
         :return: `True` if data should be decoded, `False` otherwise
         """
@@ -1879,7 +1943,8 @@ class MultisigTransaction(TimeStampedModel):
 class ModuleTransactionManager(BulkCreateSignalMixin, models.Manager):
     def not_indexed_metadata_contract_addresses(self):
         """
-        Find contracts with metadata (abi, contract name) not indexed
+        Find contracts with metadata (abi, contract name) not indexed.
+
         :return:
         """
         return (
@@ -1929,6 +1994,8 @@ class ModuleTransaction(TimeStampedModel):
     @property
     def unique_id(self):
         """
+        Get the unique identifier of the module transaction.
+
         :return: Unique identifier for a ModuleTx: `i + tx_hash + trace_address`
         """
         return (
@@ -1945,6 +2012,8 @@ class MultisigConfirmationManager(models.Manager):
         self, safe: str, current_safe_nonce: int, owner: str
     ) -> int:
         """
+        Remove the unused confirmations of an owner.
+
         :return: Remove confirmations for not executed transactions with nonce higher or equal than
         the current Safe nonce for a Safe and an owner (as an owner can be an owner of multiple Safes).
         Used when an owner is removed from the Safe.
@@ -1962,6 +2031,8 @@ class MultisigConfirmationManager(models.Manager):
         defaults_by_owner: dict[ChecksumAddress, dict[str, Any]],
     ) -> list[tuple[MultisigConfirmation, bool]]:
         """
+        Get or create the confirmations of the owners for a transaction.
+
         Confirmations are unique by hash and owner, and an ``approveHash`` of the
         hash can be indexed from any contract with any owner. Unbound confirmations
         of the owners are replaced, so they cannot hold the place of the owners'
@@ -2001,6 +2072,8 @@ class MultisigConfirmationQuerySet(models.QuerySet):
         self, safe_tx_hash: bytes | str, safe_address: ChecksumAddress | Subquery
     ):
         """
+        Filter the confirmations that can be bound to a transaction.
+
         :param safe_tx_hash: Hash of the transaction
         :param safe_address: Safe of the transaction, or a subquery returning it
         :return: Confirmations of ``safe_tx_hash`` with no transaction yet that were
@@ -2053,6 +2126,8 @@ class MultisigConfirmation(TimeStampedModel):
     @property
     def safe_address_or_transaction_safe(self) -> ChecksumAddress | None:
         """
+        Get the Safe the confirmation was made on.
+
         :return: Safe the confirmation was made on. Confirmations stored without it
             take the Safe of their `MultisigTransaction`. `None` when neither is
             available
@@ -2071,6 +2146,8 @@ class MultisigConfirmation(TimeStampedModel):
 
     def to_dict(self) -> dict:
         """
+        Convert the confirmation to a dict.
+
         :return: MultisigConfirmatiom as dict
         """
         multisig_transaction_hash_str = to_0x_hex_str(
@@ -2156,6 +2233,8 @@ class SafeMasterCopyQueryset(models.QuerySet):
 
     def relevant(self):
         """
+        Filter the relevant master copies for this network.
+
         :return: Relevant master copies for this network. If network is `L2`, only `L2` master copies are returned.
             Otherwise, all master copies are returned
         """
@@ -2168,10 +2247,11 @@ class SafeMasterCopyQueryset(models.QuerySet):
 class SafeMasterCopy(MonitoredAddress):
     """Indexed Safe master copy contract including version and deployment metadata."""
 
-    objects = SafeMasterCopyManager.from_queryset(SafeMasterCopyQueryset)()
     version = models.CharField(max_length=20, validators=[validate_version])
     deployer = models.CharField(max_length=50, default="Safe")
     l2 = models.BooleanField(default=False)
+
+    objects = SafeMasterCopyManager.from_queryset(SafeMasterCopyQueryset)()
 
     class Meta:
         verbose_name_plural = "Safe master copies"
@@ -2199,6 +2279,8 @@ class SafeContractManager(models.Manager):
     )
     def get_banned_addresses_cached(self) -> frozenset[ChecksumAddress]:
         """
+        Get the addresses of every banned Safe.
+
         :return: Set with the addresses of every banned Safe. Cached in memory
             for ``BANNED_SAFES_CACHE_TTL`` seconds.
         """
@@ -2212,6 +2294,8 @@ class SafeContractManager(models.Manager):
         self, addresses: list[ChecksumAddress]
     ) -> int | None:
         """
+        Get the minimum creation block number of the addresses.
+
         :return: minimum creation block for all the addresses provided,
             `None` if addresses do not exist on the database
         """
@@ -2224,6 +2308,7 @@ class SafeContractManager(models.Manager):
     ) -> set[ChecksumAddress]:
         """
         Get addresses that exist in SafeContract table.
+
         Used for conditional indexing to filter events for known Safes.
 
         :param addresses: List of addresses to check
@@ -2256,6 +2341,8 @@ class SafeContractQuerySet(models.QuerySet):
         self, addresses: list[ChecksumAddress] | None = None
     ) -> QuerySet[SafeContract]:
         """
+        Filter the banned Safes.
+
         :param addresses: If provided, only those `addresses` will be filtered.
         :return: Banned addresses
         """
@@ -2268,7 +2355,6 @@ class SafeContractQuerySet(models.QuerySet):
 class SafeContract(models.Model):
     """Represents a deployed Safe smart contract and its creation transaction."""
 
-    objects = SafeContractManager.from_queryset(SafeContractQuerySet)()
     created = models.DateTimeField(auto_now_add=True, db_index=True)
     address = EthereumAddressBinaryField(primary_key=True)
     ethereum_tx = models.ForeignKey(
@@ -2276,6 +2362,8 @@ class SafeContract(models.Model):
     )
     # Avoid to index events from problematic safes like non verified contracts
     banned = models.BooleanField(default=False)
+
+    objects = SafeContractManager.from_queryset(SafeContractQuerySet)()
 
     class Meta:
         indexes = [
@@ -2293,6 +2381,7 @@ class SafeContract(models.Model):
     def created_block_number(self) -> int | None:
         if self.ethereum_tx:
             return self.ethereum_tx.block_id
+        return None
 
 
 class SafeContractDelegateManager(models.Manager):
@@ -2334,7 +2423,8 @@ class SafeContractDelegateManager(models.Manager):
         self, safe_address: ChecksumAddress, owner_address: ChecksumAddress
     ) -> int:
         """
-        This method deletes delegated users only if the safe address and the owner address match.
+        Delete delegated users only if the safe address and the owner address match.
+
         Used when an owner is removed from the Safe.
 
         :return: number of delegated users deleted
@@ -2345,12 +2435,8 @@ class SafeContractDelegateManager(models.Manager):
 
 
 class SafeContractDelegate(models.Model):
-    """
-    Owners (delegators) can delegate on delegates, so they can propose trusted transactions
-    in their name
-    """
+    """Owners (delegators) can delegate on delegates, so they can propose trusted transactions in their name."""
 
-    objects = SafeContractDelegateManager()
     # Covered by the unique (safe_contract, delegate, delegator) index
     safe_contract = models.ForeignKey(
         SafeContract,
@@ -2368,6 +2454,8 @@ class SafeContractDelegate(models.Model):
     read = models.BooleanField(default=True)  # For permissions in the future
     write = models.BooleanField(default=True)
     expiry_date = models.DateTimeField(null=True, db_index=True)
+
+    objects = SafeContractDelegateManager()
 
     class Meta:
         constraints = [
@@ -2390,11 +2478,12 @@ class SafeRelevantTransactionManager(BulkCreateSignalMixin, models.Manager):
 
 class SafeRelevantTransaction(models.Model):
     """
-    Holds relevant transactions for a Safe. That way there's no need for UNION or JOIN all the transaction tables
-    to get that information (MultisigTransaction, ModuleTransaction, ERC20Transfer...)
+    Holds relevant transactions for a Safe.
+
+    That way there's no need for UNION or JOIN all the transaction tables to get that information
+    (MultisigTransaction, ModuleTransaction, ERC20Transfer...)
     """
 
-    objects = SafeRelevantTransactionManager()
     timestamp = models.DateTimeField()
     # Covered by the unique (ethereum_tx, safe) index
     ethereum_tx = models.ForeignKey(
@@ -2403,6 +2492,8 @@ class SafeRelevantTransaction(models.Model):
     safe = (
         EthereumAddressBinaryField()
     )  # Not using a ForeignKey as Safe might not be created yet in `SafeContract` table
+
+    objects = SafeRelevantTransactionManager()
 
     class Meta:
         indexes = [
@@ -2421,13 +2512,14 @@ class SafeRelevantTransaction(models.Model):
         cls, event_data: EventData
     ) -> list[SafeRelevantTransaction]:
         """
-        Does not create the model, as it requires that `ethereum_tx` exists
+        Build the relevant transactions from an ERC20/721 event.
+
+        Does not create the model, as it requires that `ethereum_tx` exists.
 
         :param event_data:
         :return: `ERC20Transfer`
         :raises: ValueError
         """
-
         try:
             timestamp = EthereumBlock.objects.get_timestamp_by_hash(
                 event_data["blockHash"]
@@ -2483,9 +2575,11 @@ class SafeStatusBase(models.Model):
 
     def is_corrupted(self) -> bool:
         """
-        SafeStatus nonce must be incremental. If current nonce is bigger than the number of SafeStatus for that Safe
-        something is wrong. There could be more SafeStatus than nonce (e.g. a call to a MultiSend
-        adding owners and enabling a Module in the same contract `execTransaction`), but never less.
+        SafeStatus nonce must be incremental.
+
+        If current nonce is bigger than the number of SafeStatus for that Safe something is wrong. There could be
+        more SafeStatus than nonce (e.g. a call to a MultiSend adding owners and enabling a Module in the same
+        contract `execTransaction`), but never less.
 
         However, there's the possibility that there isn't a problem in the indexer. For example,
         in a L2 network a Safe could be migrated from L1 to L2 and some transactions will never be detected
@@ -2504,9 +2598,7 @@ class SafeStatusBase(models.Model):
     def from_status_instance(
         cls, safe_status_base: SafeStatusBase
     ) -> SafeStatus | SafeLastStatus:
-        """
-        Converts from SafeStatus to SafeLastStatus and vice versa
-        """
+        """Convert from SafeStatus to SafeLastStatus and vice versa."""
         return cls(
             internal_tx=safe_status_base.internal_tx,
             address=safe_status_base.address,
@@ -2524,6 +2616,8 @@ class SafeStatusBase(models.Model):
 class SafeLastStatusManager(models.Manager):
     def get_or_generate(self, address: ChecksumAddress) -> SafeLastStatus:
         """
+        Get the ``SafeLastStatus`` of an address, or build it.
+
         :param address:
         :return: `SafeLastStatus` if it exists. If not, it will try to build it from `SafeStatus` table
         """
@@ -2558,24 +2652,28 @@ class SafeLastStatusManager(models.Manager):
 
     def addresses_for_module(self, module_address: str) -> QuerySet[str]:
         """
+        Get the Safes where a module is enabled.
+
         :param module_address:
         :return: Safes where the provided `module_address` is enabled.
             Banned Safes are excluded
         """
-
         return self.safes_for_module(module_address).values_list("address", flat=True)
 
     def addresses_for_owner(self, owner_address: str) -> QuerySet[str]:
         """
+        Get the Safes where an address is an owner.
+
         :param owner_address:
         :return: Safes where the provided `owner_address` is an owner.
             Banned Safes are excluded
         """
-
         return self.safes_for_owner(owner_address).values_list("address", flat=True)
 
     def safes_for_owner(self, owner_address: str) -> QuerySet[SafeLastStatus]:
         """
+        Filter the Safes where an address is an owner.
+
         :param owner_address:
         :return: SafeLastStatus queryset where the provided `owner_address` is an owner.
             Banned Safes are excluded
@@ -2586,6 +2684,8 @@ class SafeLastStatusManager(models.Manager):
 
     def safes_for_module(self, module_address: str) -> QuerySet[SafeLastStatus]:
         """
+        Filter the Safes where a module is enabled.
+
         :param module_address:
         :return: SafeLastStatus queryset where the provided `module_address` is enabled.
             Banned Safes are excluded
@@ -2612,6 +2712,8 @@ class SafeLastStatus(SafeStatusBase):
 
     def get_safe_info(self) -> SafeInfo:
         """
+        Build the ``SafeInfo`` of the Safe.
+
         :return: SafeInfo built from SafeLastStatus (not requiring connection to Ethereum RPC)
         """
         master_copy_version = SafeMasterCopy.objects.get_version_for_address(
@@ -2639,9 +2741,11 @@ class SafeStatusManager(models.Manager):
 class SafeStatusQuerySet(models.QuerySet):
     def sorted_by_mined(self):
         """
-        Last SafeStatus first. Usually ordering by `nonce` it should be enough, but in some cases
-        (MultiSend, calling functions inside the Safe like adding/removing owners...) there could be multiple
-        transactions with the same nonce. `address` must be part of the expression to use `distinct()` later
+        Last SafeStatus first.
+
+        Usually ordering by `nonce` it should be enough, but in some cases (MultiSend, calling functions
+        inside the Safe like adding/removing owners...) there could be multiple transactions with the same
+        nonce. `address` must be part of the expression to use `distinct()` later
 
         :return: SafeStatus QuerySet sorted
         """
@@ -2676,7 +2780,6 @@ class SafeStatusQuerySet(models.QuerySet):
 class SafeStatus(SafeStatusBase):
     """Historical Safe state snapshot for each processed configuration change."""
 
-    objects = SafeStatusManager.from_queryset(SafeStatusQuerySet)()
     internal_tx = models.OneToOneField(
         InternalTx,
         on_delete=models.CASCADE,
@@ -2686,6 +2789,8 @@ class SafeStatus(SafeStatusBase):
     # Address is not the primary key.
     # Covered by the (address, nonce) index
     address = EthereumAddressBinaryField()
+
+    objects = SafeStatusManager.from_queryset(SafeStatusQuerySet)()
 
     class Meta:
         indexes = [
@@ -2707,6 +2812,8 @@ class SafeStatus(SafeStatusBase):
 
     def previous(self) -> SafeStatus | None:
         """
+        Get the SafeStatus with the previous nonce.
+
         :return: SafeStatus with the previous nonce
         """
         return (

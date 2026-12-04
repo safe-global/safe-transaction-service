@@ -54,6 +54,8 @@ class MetadataRetrievalExceptionTimeout(CollectiblesServiceException):
 
 def ipfs_to_http(uri: str | None) -> str | None:
     """
+    Point an ``ipfs://`` uri to the IPFS gateway.
+
     :return: ``uri`` with ``ipfs://`` pointing to the IPFS gateway, or ``None``
         if the ``ipfs://`` uri cannot be parsed
     """
@@ -70,9 +72,7 @@ def ipfs_to_http(uri: str | None) -> str | None:
 
 @dataclasses.dataclass
 class Erc721InfoWithLogo:
-    """
-    ERC721 info from Blockchain
-    """
+    """ERC721 info from Blockchain."""
 
     address: str
     name: str
@@ -91,9 +91,7 @@ class Erc721InfoWithLogo:
 
 @dataclasses.dataclass
 class Collectible:
-    """
-    Collectible built from ERC721InfoWithLogo
-    """
+    """Collectible built from ERC721InfoWithLogo."""
 
     token_name: str
     token_symbol: str
@@ -105,9 +103,7 @@ class Collectible:
 
 @dataclasses.dataclass
 class CollectibleWithMetadata(Collectible):
-    """
-    Collectible with metadata parsed if possible
-    """
+    """Collectible with metadata parsed if possible."""
 
     metadata: dict[str, Any]
     name: str | None = dataclasses.field(init=False)
@@ -119,12 +115,14 @@ class CollectibleWithMetadata(Collectible):
             for key in ("name",):
                 if key in self.metadata:
                     return self.metadata[key]
+        return None
 
     def get_description(self) -> str | None:
         if self.metadata:
             for key in ("description",):
                 if key in self.metadata:
                     return self.metadata[key]
+        return None
 
     def get_metadata_image(self) -> str | None:
         if not self.metadata:
@@ -141,6 +139,7 @@ class CollectibleWithMetadata(Collectible):
                 and value.startswith("http")
             ):
                 return value
+        return None
 
     def __post_init__(self):
         self.name = self.get_name()
@@ -165,10 +164,8 @@ class CollectiblesService:
     METADATA_MAX_CONTENT_LENGTH = int(
         0.2 * 1024 * 1024
     )  # 0.2Mb is the maximum metadata size allowed
-    COLLECTIBLE_EXPIRATION = int(
-        60 * 60 * 24 * 2
-    )  # Keep collectibles by 2 days in cache
-    TOKEN_EXPIRATION = int(60 * 60)
+    COLLECTIBLE_EXPIRATION = 60 * 60 * 24 * 2  # Keep collectibles by 2 days in cache
+    TOKEN_EXPIRATION = 60 * 60
     METADATA_MAX_REDIRECTS = 3
 
     def __init__(self, ethereum_client: EthereumClient, redis: Redis):
@@ -228,7 +225,7 @@ class CollectiblesService:
 
     def _decode_base64_uri(self, uri: str) -> dict[str, Any] | None:
         """
-        Decodes data:application/json;base64 uris
+        Decode data:application/json;base64 uris.
 
         :param uri: Base64 uri
         :return: `Dict` if `base 64 json` is valid, `None` otherwise
@@ -242,11 +239,14 @@ class CollectiblesService:
                 # b64decode can raise ValueError and binascii.Error (inherits from ValueError)
                 # json.loads can raise a JSONDecodeError (inherits from ValueError)
                 return None
+        return None
 
     def _retrieve_metadata_from_uri(self, uri: str) -> Any:
         """
-        Get metadata from URI. IPFS, HTTPS, and BASE64/JSON are supported.
-        Plain HTTP is only allowed for the configured IPFS gateway.
+        Get metadata from URI.
+
+        IPFS, HTTPS, and BASE64/JSON are supported. Plain HTTP is only allowed for the
+        configured IPFS gateway.
 
         :param uri: Metadata URI, like https://example.org/token/3 or ipfs://<keccak256>
         :return: Metadata as a decoded json
@@ -313,7 +313,8 @@ class CollectiblesService:
         token_metadata_uri: str | None,
     ) -> Collectible:
         """
-        Build a collectible from the input parameters
+        Build a collectible from the input parameters.
+
         :param token_info: information of collectible like name, symbol...
         :param token_address:
         :param token_id:
@@ -337,7 +338,8 @@ class CollectiblesService:
 
     def get_metadata(self, collectible: Collectible | CollectibleWithMetadata) -> Any:
         """
-        Return metadata for a collectible
+        Return metadata for a collectible.
+
         :param collectible:
         """
         if not settings.COLLECTIBLES_ENABLE_DOWNLOAD_METADATA:
@@ -365,6 +367,8 @@ class CollectiblesService:
         offset: int = 0,
     ) -> tuple[list[Collectible], int]:
         """
+        Get the collectibles of a Safe.
+
         :param safe_address:
         :param only_trusted: If True, return balance only for trusted tokens
         :param exclude_spam: If True, exclude spam tokens
@@ -372,7 +376,6 @@ class CollectiblesService:
         :param offset: page position
         :return: Collectibles (using the owner, addresses and the token_ids) and count (total of collectibles)
         """
-
         # Cache based on the number of erc721 events
         number_erc721_events = ERC721Transfer.objects.to_or_from(safe_address).count()
 
@@ -411,6 +414,8 @@ class CollectiblesService:
         offset: int = 0,
     ) -> tuple[list[Collectible], int]:
         """
+        Get the collectibles of a Safe.
+
         :param safe_address:
         :param only_trusted: If True, return balance only for trusted tokens
         :param exclude_spam: If True, exclude spam tokens
@@ -461,7 +466,7 @@ class CollectiblesService:
         offset: int = 0,
     ) -> tuple[list[CollectibleWithMetadata], int]:
         """
-        Get collectibles using the owner, addresses and the token_ids
+        Get collectibles using the owner, addresses and the token_ids.
 
         :param safe_address:
         :param only_trusted: If True, return balance only for trusted tokens
@@ -470,9 +475,8 @@ class CollectiblesService:
         :param offset: page position
         :return: collectibles and count
         """
-
         # Async retry for getting metadata if fetching fails
-        from ..tasks import retry_get_metadata_task
+        from ..tasks import retry_get_metadata_task  # noqa: PLC0415
 
         collectibles_with_metadata: list[CollectibleWithMetadata] = []
         collectibles, count = self.get_collectibles(
@@ -576,7 +580,7 @@ class CollectiblesService:
         offset: int = 0,
     ) -> tuple[list[CollectibleWithMetadata], int]:
         """
-        Get collectibles paginated
+        Get collectibles paginated.
 
         :param safe_address:
         :param only_trusted: If True, return balance only for trusted tokens
@@ -595,6 +599,8 @@ class CollectiblesService:
         self, token_address: ChecksumAddress
     ) -> Erc721InfoWithLogo | None:
         """
+        Get the ERC721 token info.
+
         :param token_address:
         :return: Erc721 name and symbol. If it cannot be found, `name=''` and `symbol=''`
         """
@@ -609,7 +615,7 @@ class CollectiblesService:
         self, addresses_with_token_ids: Sequence[tuple[ChecksumAddress, int]]
     ) -> list[str | None]:
         """
-        Cache token_uris, as they shouldn't change
+        Cache token_uris, as they shouldn't change.
 
         :param addresses_with_token_ids:
         :return: List of token_uris in the same other that `addresses_with_token_ids` were provided
@@ -686,7 +692,7 @@ class CollectiblesService:
                 for address_with_token_id, token_uri in blockchain_token_uris.items()
             }
             pipe.mset(redis_map_to_store)
-            for key in redis_map_to_store.keys():
+            for key in redis_map_to_store:
                 pipe.expire(key, self.COLLECTIBLE_EXPIRATION)
             pipe.execute()
             found_uris.update(blockchain_token_uris)

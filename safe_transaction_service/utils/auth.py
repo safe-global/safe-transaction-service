@@ -29,7 +29,10 @@ _google_request = google_requests.Request(
 
 class GoogleOIDCMiddleware:
     """
-    Runs on every request. Handles four cases:
+    Runs on every request.
+
+    Handles four cases:
+
     - Token present, no session: verifies the Google RS256 JWT forwarded in the
       configured SSO_ID_TOKEN_HEADER, checks hosted domain (hd) and email_verified,
       then creates a Django session.
@@ -89,13 +92,13 @@ class GoogleOIDCMiddleware:
         return self.get_response(request)
 
     def _verify_token(self, token) -> dict:
-        """Returns claims dict. Raises TransportError or GoogleAuthError on failure."""
+        """Return claims dict. Raises TransportError or GoogleAuthError on failure."""
         return id_token.verify_oauth2_token(
             token, _google_request, audience=settings.SSO_CLIENT_ID
         )
 
     def _login(self, request, token):
-        """Verifies the Google RS256 JWT, validates hd and email_verified claims, then creates a Django session."""
+        """Verify the Google RS256 JWT, validate hd and email_verified claims, then create a Django session."""
         logger.debug("SSO JWT verification started")
         claims = self._verify_token(token)
         hd = (claims.get("hd") or "").lower()
@@ -126,9 +129,10 @@ class GoogleOIDCMiddleware:
 
     def _reauthorize(self, request, token):
         """
-        Re-verifies the Google JWT on every admin request. JWKS certs are cached
-        in memory for 6 hours (Google's Cache-Control TTL), so this is a local
-        crypto operation after warmup — no network latency per request.
+        Re-verifies the Google JWT on every admin request.
+
+        JWKS certs are cached in memory for 6 hours (Google's Cache-Control TTL), so
+        this is a local crypto operation after warmup — no network latency per request.
         SSO_ADMINS membership synced on every request.
         """
         self._verify_token(token)
@@ -166,11 +170,15 @@ class CustomRemoteUserBackend(RemoteUserBackend):
 
     def configure_user(self, request, user, created=True):
         """
-        Called by the parent's authenticate() on every login attempt. On first login,
-        all verified org users get is_active=True and is_staff=True. On subsequent logins,
-        is_active and is_staff are left untouched — set them to False in Django admin to
-        block a non-admin user without removing them from Google Workspace. SSO_ADMINS
-        members always get is_superuser=True; non-members always get is_superuser=False.
+        Configure the user on every login attempt.
+
+        It is called by the parent's authenticate().
+
+        On first login, all verified org users get is_active=True and is_staff=True. On
+        subsequent logins, is_active and is_staff are left untouched — set them to False
+        in Django admin to block a non-admin user without removing them from Google
+        Workspace. SSO_ADMINS members always get is_superuser=True; non-members always get
+        is_superuser=False.
 
         NOTE: Adding a deactivated user's email to SSO_ADMINS will re-activate them on
         their next request (is_active=True is always enforced for admins). To permanently

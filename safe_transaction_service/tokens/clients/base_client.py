@@ -9,8 +9,9 @@ class BaseHTTPClient:
 
     def _prepare_http_session(self) -> requests.Session:
         """
-        Prepare http session with custom pooling. See:
-        https://urllib3.readthedocs.io/en/stable/advanced-usage.html
+        Prepare http session with custom pooling.
+
+        See: https://urllib3.readthedocs.io/en/stable/advanced-usage.html
         https://docs.python-requests.org/en/v1.2.3/api/#requests.adapters.HTTPAdapter
         https://web3py.readthedocs.io/en/stable/providers.html#httpprovider
         """

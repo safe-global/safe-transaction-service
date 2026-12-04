@@ -82,7 +82,7 @@ class EthereumTxFactory(DjangoModelFactory):
     nonce = factory.Sequence(lambda n: n)
     to = factory.LazyFunction(lambda: Account.create().address)
     value = factory.fuzzy.FuzzyInteger(0, 1000)
-    logs = factory.LazyFunction(lambda: [])
+    logs = factory.LazyFunction(list)
     type = 0
 
 
@@ -354,9 +354,7 @@ class MultisigConfirmationFactory(DjangoModelFactory):
 
     @factory.post_generation
     def force_sign_with_account(self, create, extracted, **kwargs):
-        """
-        Calculates real signature for the given account
-        """
+        """Calculate real signature for the given account."""
         if not create:
             return
 
@@ -434,7 +432,7 @@ class SafeLastStatusFactory(DjangoModelFactory):
     fallback_handler = NULL_ADDRESS
     guard = NULL_ADDRESS
     module_guard = NULL_ADDRESS
-    enabled_modules = []
+    enabled_modules = factory.LazyFunction(list)
 
 
 class SafeStatusFactory(SafeLastStatusFactory):

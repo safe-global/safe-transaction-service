@@ -33,8 +33,9 @@ from .models import UserOperation as UserOperationModel
 # ================================================ #
 class SafeOperationSignatureValidatorMixin:
     """
-    Mixin class to validate SafeOperation signatures. `_get_owners` can be overridden to define
-    the valid owners to sign
+    Mixin class to validate SafeOperation signatures.
+
+    `_get_owners` can be overridden to define the valid owners to sign
     """
 
     def __init__(self, *args, **kwargs):
@@ -44,15 +45,17 @@ class SafeOperationSignatureValidatorMixin:
 
     def _get_owners(self, safe_address: ChecksumAddress) -> list[ChecksumAddress]:
         """
+        Get the owners that can sign for the Safe.
+
         :param safe_address:
         :return:  `init_code` decoded owners if Safe is not deployed or current blockchain owners if Safe is deployed
         """
         try:
             return get_safe_owners(safe_address)
-        except ValidationError as exc:
+        except ValidationError:
             if self._deployment_owners:
                 return self._deployment_owners
-            raise exc
+            raise
 
     def _validate_signature(
         self,
@@ -111,7 +114,7 @@ class SafeOperationSerializer(
 
     def validate_init_code(self, init_code: HexBytes | None) -> HexBytes | None:
         """
-        Check `init_code` is not provided for already initialized contracts
+        Check `init_code` is not provided for already initialized contracts.
 
         :param init_code:
         :return: `init_code`
@@ -159,7 +162,7 @@ class SafeOperationSerializer(
 
     def validate_nonce(self, nonce: int) -> int:
         """
-        Check nonce is higher than the last executed SafeOperation
+        Check nonce is higher than the last executed SafeOperation.
 
         :param nonce:
         :return: `nonce`
@@ -194,7 +197,7 @@ class SafeOperationSerializer(
         self, valid_until: datetime.datetime | None
     ) -> datetime.datetime | None:
         """
-        Make sure ``valid_until`` is not previous to the current timestamp
+        Make sure ``valid_until`` is not previous to the current timestamp.
 
         :param valid_until:
         :return: `valid_until`
@@ -328,9 +331,7 @@ class SafeOperationSerializer(
 class SafeOperationConfirmationSerializer(
     SafeOperationSignatureValidatorMixin, serializers.Serializer
 ):
-    """
-    Validate new confirmations for an existing `SafeOperation`
-    """
+    """Validate new confirmations for an existing `SafeOperation`."""
 
     signature = eth_serializers.HexadecimalField(
         min_length=65, max_length=SIGNATURE_LENGTH
@@ -441,7 +442,7 @@ class SafeOperationResponseSerializer(serializers.Serializer):
 
     def get_confirmations(self, obj: SafeOperationModel) -> dict[str, Any]:
         """
-        Filters confirmations queryset
+        Serialize the confirmations of the SafeOperation.
 
         :param obj: SafeOperation instance
         :return: Serialized queryset
@@ -452,7 +453,7 @@ class SafeOperationResponseSerializer(serializers.Serializer):
 
     def get_prepared_signature(self, obj: SafeOperationModel) -> HexStr:
         """
-        Prepared signature sorted
+        Build the sorted signature from the confirmations.
 
         :param obj: SafeOperation instance
         :return: Serialized queryset

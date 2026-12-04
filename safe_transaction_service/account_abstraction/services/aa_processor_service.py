@@ -58,7 +58,7 @@ def get_aa_processor_service() -> AaProcessorService:
 
 class AaProcessorService:
     """
-    Account Abstraction Transaction Processor
+    Account Abstraction Transaction Processor.
 
     From ``EthereumTxs`` it can detect and index ``SafeOperations``
     """
@@ -77,6 +77,8 @@ class AaProcessorService:
         self, safe_address: ChecksumAddress, logs: Sequence[LogReceipt]
     ) -> list[HexBytes]:
         """
+        Get the ``UserOperation`` hashes of the Safe from the logs.
+
         :param safe_address:
         :param logs:
         :return: ``UserOperations`` hashes if detected
@@ -96,7 +98,7 @@ class AaProcessorService:
 
     def is_user_operation_indexed(self, user_operation_hash: HexStr) -> bool:
         """
-        If Receipt is stored, transaction has already been indexed
+        If Receipt is stored, transaction has already been indexed.
 
         :param user_operation_hash:
         :return: ``True`` if indexed, ``False`` otherwise
@@ -112,7 +114,7 @@ class AaProcessorService:
         safe_operation: SafeOperation,
     ) -> list[SafeOperationConfirmationModel]:
         """
-        Creates missing ``SafeOperationConfirmations``
+        Create missing ``SafeOperationConfirmations``.
 
         :param signature:
         :param safe_operation_model:
@@ -147,14 +149,13 @@ class AaProcessorService:
         user_operation_receipt: UserOperationReceipt,
     ) -> tuple[SafeOperationModel, SafeOperation] | None:
         """
-        Creates or updates a Safe Operation
+        Create or update a Safe Operation.
 
         :param user_operation_model: Required due to the ForeignKey to ``UserOperation``
         :param user_operation: To build SafeOperation from
         :param user_operation_receipt: For detecting the Safe module address
         :return: Tuple with ``SafeOperationModel`` stored in Database and ``SafeOperation``
         """
-
         if not (module_address := user_operation_receipt.get_module_address()):
             # UserOperation it's being indexed as UserOperation event been emitted. So
             # `nonce` was increased and the UserOperation must be indexed, but we should log the information
@@ -209,8 +210,10 @@ class AaProcessorService:
         self, user_operation_model: UserOperationModel
     ) -> tuple[UserOperationReceiptModel, UserOperationReceipt]:
         """
-        Stores UserOperationReceipt. Can never be updated as if ``UserOperationReceipt`` is on database indexing
-        ``UserOperation`` is not required
+        Store UserOperationReceipt.
+
+        Can never be updated as if ``UserOperationReceipt`` is on database indexing ``UserOperation`` is not
+        required
 
         :param user_operation_model: Required due to the ForeignKey to ``UserOperation``
         :return: Tuple with ``UserOperation`` and ``UserOperationReceipt``
@@ -280,7 +283,7 @@ class AaProcessorService:
         ethereum_tx: history_models.EthereumTx,
     ) -> tuple[UserOperationModel, UserOperation] | None:
         """
-        Index ``UserOperation``, ``SafeOperation`` and ``UserOperationReceipt`` for the given ``UserOperation`` log
+        Index ``UserOperation``, ``SafeOperation`` and ``UserOperationReceipt`` for the given ``UserOperation`` log.
 
         :param safe_address: to prevent indexing UserOperations from other address
         :param user_operation_hash: hash for the ``UserOperation``
@@ -368,13 +371,13 @@ class AaProcessorService:
     ) -> int:
         """
         Check if transaction contains any 4337 UserOperation for the provided `safe_address`.
+
         Function is cached to prevent reprocessing the same transaction.
 
         :param safe_address: Sender to check in UserOperation
         :param ethereum_tx: EthereumTx to check for UserOperations
         :return: Number of detected ``UserOperations`` in transaction
         """
-
         logger.debug("Processing 4337 User Operation")
         user_operation_hashes = self.get_user_operation_hashes_from_logs(
             safe_address, ethereum_tx.logs

@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 
 def swagger_pagination_parameters():
     """
-    Pagination parameters are ignored with custom pagination
+    Pagination parameters are ignored with custom pagination.
 
     :return: swagger pagination parameters
     """
@@ -81,6 +81,7 @@ class SafeCollectiblesView(BannedSafeMixin, GenericAPIView):
     def get(self, request, address):
         """
         Get paginated collectibles (ERC721 tokens) and information about them of a given Safe account.
+
         The maximum limit allowed is 10.
         """
         if not fast_is_checksum_address(address):
@@ -130,6 +131,7 @@ class DelegateListView(ListCreateAPIView):
             return serializers.SafeDelegateResponseSerializer
         elif self.request.method == "POST":
             return serializers.DelegateSerializerV2
+        return None
 
     @extend_schema(
         responses={
@@ -138,9 +140,7 @@ class DelegateListView(ListCreateAPIView):
         }
     )
     def get(self, request, **kwargs):
-        """
-        Returns a list with all the delegates
-        """
+        """Return a list with all the delegates."""
         return super().get(request, **kwargs)
 
     @extend_schema(
@@ -153,9 +153,11 @@ class DelegateListView(ListCreateAPIView):
     )
     def post(self, request, **kwargs):
         """
-        Adds a new Safe delegate with a custom label. Calls with same delegate but different label or
-        signer will update the label or delegator if a different one is provided.
-        To generate the signature, the following EIP712 data hash needs to be signed:
+        Add a new Safe delegate with a custom label.
+
+        Calls with same delegate but different label or signer will update the label or delegator if
+        a different one is provided. To generate the signature, the following EIP712 data hash needs
+        to be signed:
 
         ```python
          {
@@ -205,8 +207,9 @@ class DelegateDeleteView(GenericAPIView):
     )
     def delete(self, request, delegate_address, *args, **kwargs):
         """
-        Removes every delegate/delegator pair found associated with a given delegate address. The
-        signature is built the same way as for adding a delegate, but in this case the signer can be
+        Remove every delegate/delegator pair found associated with a given delegate address.
+
+        The signature is built the same way as for adding a delegate, but in this case the signer can be
         either the `delegator` (owner) or the `delegate` itself. Check `POST /delegates/` to learn more.
         """
         if not fast_is_checksum_address(delegate_address):
@@ -243,7 +246,8 @@ class SafeBalanceView(BannedSafeMixin, GenericAPIView):
 
     def get_parameters(self) -> tuple[bool, bool]:
         """
-        Parse query parameters:
+        Parse query parameters.
+
         :return: Tuple with only_trusted, exclude_spam
         """
         only_trusted = parse_boolean_query_param(
@@ -273,6 +277,7 @@ class SafeBalanceView(BannedSafeMixin, GenericAPIView):
     def get(self, request, address):
         """
         Get paginated balances for Ether and ERC20 tokens.
+
         The maximum limit allowed is 200.
         """
         if not fast_is_checksum_address(address):
@@ -312,9 +317,7 @@ class SafeBalanceView(BannedSafeMixin, GenericAPIView):
     tags=["transactions"],
 )
 class SafeMultisigTransactionDetailView(RetrieveAPIView):
-    """
-    Returns a multi-signature transaction given its Safe transaction hash
-    """
+    """Returns a multi-signature transaction given its Safe transaction hash."""
 
     serializer_class = serializers.SafeMultisigTransactionResponseSerializerV2
     lookup_field = "safe_tx_hash"
@@ -329,7 +332,8 @@ class SafeMultisigTransactionDetailView(RetrieveAPIView):
 
     def delete(self, request, safe_tx_hash: HexStr):
         """
-        Removes the queued but not executed multi-signature transaction associated with the given Safe transaction hash.
+        Remove the queued but not executed multi-signature transaction associated with the given Safe transaction hash.
+
         Only the proposer or the delegate who proposed the transaction can delete it.
         If the transaction was proposed by a delegate, it must still be a valid delegate for the transaction proposer.
         An EOA is required to sign the following EIP-712 data:
@@ -397,6 +401,8 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
 
     def get_unique_nonce(self, address: str):
         """
+        Count the multisig transactions with different nonce.
+
         :param address:
         :return: Number of Multisig Transactions with different nonce
         """
@@ -409,13 +415,12 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
         return queryset.distinct("nonce").count()
 
     def get_serializer_class(self):
-        """
-        Proxy returning a serializer class according to the request's verb.
-        """
+        """Proxy returning a serializer class according to the request's verb."""
         if self.request.method == "GET":
             return serializers.SafeMultisigTransactionResponseSerializerV2
         elif self.request.method == "POST":
             return serializers.SafeMultisigTransactionSerializer
+        return None
 
     @extend_schema(
         tags=["transactions"],
@@ -435,7 +440,8 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
     )
     def get(self, request, *args, **kwargs):
         """
-        Returns all the multi-signature transactions for a given Safe address.
+        Return all the multi-signature transactions for a given Safe address.
+
         By default, only ``trusted`` multisig transactions are returned.
         """
         address = kwargs["address"]
@@ -470,8 +476,9 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
     )
     def post(self, request, address, format=None):
         """
-        Creates a multi-signature transaction for a given Safe account with its confirmations and
-        retrieves all the information related.
+        Create a multi-signature transaction for a given Safe account with its confirmations.
+
+        It retrieves all the information related.
         """
         if not fast_is_checksum_address(address):
             return Response(
@@ -523,7 +530,9 @@ class AllTransactionsListView(BannedSafeMixin, ListAPIView):
         offset: int,
     ) -> Response | None:
         """
-        This query will merge txs and events and will return the important
+        Get a page of the tx identifiers of a Safe.
+
+        Txs and events are merged, and the important
         identifiers (``safeTxHash`` or ``txHash``) filtered
 
         :param safe:
@@ -598,7 +607,8 @@ class AllTransactionsListView(BannedSafeMixin, ListAPIView):
     @extend_schema(tags=["transactions"])
     def get(self, request, *args, **kwargs):
         """
-        Returns all the *executed* transactions for a given Safe address.
+        Return all the *executed* transactions for a given Safe address.
+
         The list has different structures depending on the transaction type:
         - Multisig Transactions for a Safe. `tx_type=MULTISIG_TRANSACTION`.
         - Module Transactions for a Safe. `tx_type=MODULE_TRANSACTION`
@@ -655,6 +665,7 @@ class AllTransactionsListView(BannedSafeMixin, ListAPIView):
 class OwnersViewV2(ListAPIView):
     """
     Returns a paginated list of Safe accounts that have the given address as their owner.
+
     Returns all SafeLastStatus attributes for each Safe.
     """
 
@@ -667,9 +678,7 @@ class OwnersViewV2(ListAPIView):
         return SafeLastStatus.objects.safes_for_owner(self.kwargs["address"])
 
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns a paginated list of Safe accounts that have the given address as their owner.
-        """
+        """Return a paginated list of Safe accounts that have the given address as their owner."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -698,6 +707,7 @@ class OwnersViewV2(ListAPIView):
 class ModulesViewV2(ListAPIView):
     """
     Returns a paginated list of Safe accounts that have the provided module enabled.
+
     Returns all SafeLastStatus attributes for each Safe.
     """
 
@@ -710,9 +720,7 @@ class ModulesViewV2(ListAPIView):
         return SafeLastStatus.objects.safes_for_module(self.kwargs["address"])
 
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns a paginated list of Safe accounts that have the provided module enabled.
-        """
+        """Return a paginated list of Safe accounts that have the provided module enabled."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,

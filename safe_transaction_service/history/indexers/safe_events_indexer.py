@@ -60,9 +60,7 @@ class SafeEventsIndexerProvider:
 
 
 class SafeEventsIndexer(EventsIndexer):
-    """
-    Indexes Safe L2 events
-    """
+    """Indexes Safe L2 events."""
 
     IGNORE_ADDRESSES_ON_LOG_FILTER = (
         True  # Search for logs in every address (like the ProxyFactory)
@@ -88,6 +86,7 @@ class SafeEventsIndexer(EventsIndexer):
     def process_elements(self, log_receipts: Sequence[LogReceipt]) -> list[InternalTx]:
         """
         Override to filter events by tx._from and tx.to when conditional indexing is enabled.
+
         This avoids storing EthereumTx in database for blocklisted addresses.
         """
         if not log_receipts:
@@ -265,6 +264,7 @@ class SafeEventsIndexer(EventsIndexer):
     ) -> list[EventData]:
         """
         Filter decoded elements to only those that will be processed.
+
         When conditional indexing is enabled, non-creation events are only
         processed if their Safe exists in SafeContract table or is created
         in the same batch.
@@ -321,8 +321,8 @@ class SafeEventsIndexer(EventsIndexer):
     @cached_property
     def contract_events(self) -> list[ContractEvent]:
         """
-        Safe v1.3.0 L2 Events
-        ------------------
+        Safe v1.3.0 L2 events.
+
         event SafeMultiSigTransaction(
             address to,
             uint256 value,
@@ -548,7 +548,8 @@ class SafeEventsIndexer(EventsIndexer):
         self, decoded_element: EventData, **kwargs
     ) -> InternalTx:
         """
-        Creates an InternalTx instance from the given decoded_event.
+        Create an InternalTx instance from the given decoded_event.
+
         Allows overriding object parameters with additional keyword arguments.
 
         :param decoded_element:
@@ -755,8 +756,10 @@ class SafeEventsIndexer(EventsIndexer):
         self, decoded_elements: list[EventData]
     ) -> dict[ChecksumAddress, list[EventData]]:
         """
-        Get the creation events (SafeSetup and ProxyCreation) from decoded elements and generates a dictionary
-        that groups these events by Safe address, so they are processed together.
+        Get the creation events (SafeSetup and ProxyCreation) from decoded elements.
+
+        It generates a dictionary that groups these events by Safe address, so they
+        are processed together.
 
         :param decoded_elements:
         :return: dictionary with creation events by Safe address
@@ -782,7 +785,10 @@ class SafeEventsIndexer(EventsIndexer):
         safe_addresses_with_creation_events: dict[ChecksumAddress, list[EventData]],
     ) -> list[InternalTx]:
         """
-        Process creation events (ProxyCreation and SafeSetup). They must be processed together.
+        Process creation events (ProxyCreation and SafeSetup).
+
+        They must be processed together.
+
         Usual order is:
         - SafeSetup
         - ProxyCreation
@@ -931,8 +937,10 @@ class SafeEventsIndexer(EventsIndexer):
         self, decoded_elements: list[EventData]
     ) -> dict[bytes, datetime.datetime]:
         """
-        Prefetch timestamp for every block hash, so it can be used in future steps of processing without
-        querying every block independently.
+        Prefetch timestamp for every block hash.
+
+        This way it can be used in future steps of processing without querying every
+        block independently.
 
         :param decoded_elements:
         :return: Dict with `blockHash` and `timestamp`
@@ -954,6 +962,7 @@ class SafeEventsIndexer(EventsIndexer):
     def _fetch_txs(self, tx_hashes: list[bytes]) -> list[TxData]:
         """
         Fetch transactions from RPC without receipts.
+
         Used for conditional indexing to check tx._from before deciding to fetch receipts.
 
         :param tx_hashes: List of transaction hashes to fetch
@@ -965,12 +974,14 @@ class SafeEventsIndexer(EventsIndexer):
             return []
 
         txs: list[TxData] = []
-        for tx_hash, tx in zip(
+        for tx_hash, fetched_tx in zip(
             tx_hashes,
             self.ethereum_client.get_transactions(tx_hashes),
             strict=False,
         ):
-            tx = tx or self.ethereum_client.get_transaction(tx_hash)  # Retry if failed
+            tx = fetched_tx or self.ethereum_client.get_transaction(
+                tx_hash
+            )  # Retry if failed
             if not tx:
                 raise TransactionNotFoundException(
                     f"Cannot find tx with tx-hash={to_0x_hex_str(HexBytes(tx_hash))}"
@@ -982,6 +993,7 @@ class SafeEventsIndexer(EventsIndexer):
     def _fetch_receipts_and_store(self, txs: list[TxData]) -> int:
         """
         Fetch receipts for allowed transactions and store them in the database.
+
         Called after filtering by tx._from to avoid fetching receipts for blocklisted txs.
 
         If a receipt cannot be fetched, raises ``TransactionNotFoundException`` so the
@@ -1005,13 +1017,14 @@ class SafeEventsIndexer(EventsIndexer):
         )
 
         txs_with_receipts: list[tuple[TxData, TxReceipt]] = []
-        for tx, tx_receipt in zip(
+        for tx, fetched_tx_receipt in zip(
             txs,
             self.ethereum_client.get_transaction_receipts(tx_hashes),
             strict=False,
         ):
-            tx_receipt = tx_receipt or self.ethereum_client.get_transaction_receipt(
-                tx["hash"]
+            tx_receipt = (
+                fetched_tx_receipt
+                or self.ethereum_client.get_transaction_receipt(tx["hash"])
             )  # Retry if failed
             if not tx_receipt:
                 raise TransactionNotFoundException(

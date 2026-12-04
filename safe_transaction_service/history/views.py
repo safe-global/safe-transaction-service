@@ -72,9 +72,7 @@ logger = logging.getLogger(__name__)
 
 
 class AboutView(APIView):
-    """
-    Returns information and configuration of the service
-    """
+    """Returns information and configuration of the service."""
 
     renderer_classes = (JSONRenderer,)
 
@@ -89,7 +87,7 @@ class AboutView(APIView):
             "api_version": request.version,
             "secure": request.is_secure(),
             "host": request.get_host(),
-            "headers": [x for x in request.META.keys() if "FORWARD" in x],
+            "headers": [x for x in request.META if "FORWARD" in x],
             "settings": {
                 "AWS_CONFIGURED": settings.AWS_CONFIGURED,
                 "AWS_S3_PUBLIC_URL": settings.AWS_S3_PUBLIC_URL,
@@ -116,9 +114,7 @@ class AboutView(APIView):
 
 
 class AboutEthereumRPCView(APIView):
-    """
-    Returns information about ethereum RPC the service is using
-    """
+    """Returns information about ethereum RPC the service is using."""
 
     renderer_classes = (JSONRenderer,)
 
@@ -145,9 +141,7 @@ class AboutEthereumRPCView(APIView):
 
     @method_decorator(cache_page(15))  # 15 seconds
     def get(self, request, format=None):
-        """
-        Get information about the Ethereum RPC node used by the service
-        """
+        """Get information about the Ethereum RPC node used by the service."""
         ethereum_client = get_auto_ethereum_client()
         return Response(self._get_info(ethereum_client))
 
@@ -155,9 +149,7 @@ class AboutEthereumRPCView(APIView):
 class AboutEthereumTracingRPCView(AboutEthereumRPCView):
     @method_decorator(cache_page(15))  # 15 seconds
     def get(self, request, format=None):
-        """
-        Get information about the Ethereum Tracing RPC node used by the service (if any configured)
-        """
+        """Get information about the Ethereum Tracing RPC node used by the service (if any configured)."""
         safe_service = SafeServiceProvider()
         ethereum_tracing_client = safe_service.ethereum_tracing_client
         if ethereum_tracing_client:
@@ -173,9 +165,7 @@ class IndexingView(GenericAPIView):
 
     @method_decorator(cache_page(15))  # 15 seconds
     def get(self, request):
-        """
-        Get current indexing status for ERC20/721 events
-        """
+        """Get current indexing status for ERC20/721 events."""
         index_service = IndexServiceProvider()
 
         serializer = self.get_serializer(index_service.get_indexing_status())
@@ -184,9 +174,7 @@ class IndexingView(GenericAPIView):
 
 @extend_schema(responses={200: serializers.MasterCopyResponseSerializer})
 class SingletonsView(ListAPIView):
-    """
-    Returns a list of Master Copies configured in the service
-    """
+    """Returns a list of Master Copies configured in the service."""
 
     serializer_class = serializers.MasterCopyResponseSerializer
     pagination_class = None
@@ -216,9 +204,7 @@ class SingletonsView(ListAPIView):
     ],
 )
 class SafeDeploymentsView(ListAPIView):
-    """
-    Returns a list of safe deployments by version
-    """
+    """Returns a list of safe deployments by version."""
 
     serializer_class = serializers.SafeDeploymentSerializer
     pagination_class = None  # Don't show limit/offset in swagger
@@ -228,7 +214,7 @@ class SafeDeploymentsView(ListAPIView):
         filter_version = self.request.query_params.get("version")
         filter_contract = self.request.query_params.get("contract")
 
-        if filter_version and filter_version not in safe_deployments.keys():
+        if filter_version and filter_version not in safe_deployments:
             return Response(status=status.HTTP_404_NOT_FOUND)
 
         versions = [filter_version] if filter_version else list(safe_deployments.keys())
@@ -307,7 +293,9 @@ class AllTransactionsListView(BannedSafeMixin, ListAPIView):
         offset: int,
     ) -> Response | None:
         """
-        This query will merge txs and events and will return the important
+        Get a page of the tx identifiers of a Safe.
+
+        Txs and events are merged, and the important
         identifiers (``safeTxHash`` or ``txHash``) filtered
 
         :param safe:
@@ -381,7 +369,8 @@ class AllTransactionsListView(BannedSafeMixin, ListAPIView):
 
     def get(self, request, *args, **kwargs):
         """
-        Returns all the *executed* transactions for a given Safe address.
+        Return all the *executed* transactions for a given Safe address.
+
         The list has different structures depending on the transaction type:
         - Multisig Transactions for a Safe. `tx_type=MULTISIG_TRANSACTION`.
         - Module Transactions for a Safe. `tx_type=MODULE_TRANSACTION`
@@ -440,9 +429,7 @@ class SafeModuleTransactionView(RetrieveAPIView):
 
     @method_decorator(cache_page(60 * 60))  # 1 hour
     def get(self, request, module_transaction_id: str, *args, **kwargs) -> Response:
-        """
-        Returns a transaction executed from a module given its associated module transaction ID
-        """
+        """Return a transaction executed from a module given its associated module transaction ID."""
         if module_transaction_id and not is_valid_unique_transfer_id(
             module_transaction_id
         ):
@@ -502,9 +489,7 @@ class SafeModuleTransactionListView(BannedSafeMixin, ListAPIView):
         cache_tag=CacheSafeTxsView.LIST_MODULETRANSACTIONS_VIEW_CACHE_KEY
     )
     def get(self, request, address, format=None):
-        """
-        Returns all the transactions executed from modules given a Safe address
-        """
+        """Return all the transactions executed from modules given a Safe address."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -536,6 +521,7 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
             return serializers.SafeMultisigConfirmationResponseSerializer
         elif self.request.method == "POST":
             return serializers.SafeMultisigConfirmationSerializer
+        return None
 
     @extend_schema(
         tags=["transactions"],
@@ -546,8 +532,9 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
     )
     def get(self, request, *args, **kwargs):
         """
-        Returns the list of confirmations for the multi-signature transaction associated with
-        the given Safe transaction hash
+        Return the list of confirmations for the multi-signature transaction.
+
+        The transaction is the one associated with the given Safe transaction hash.
         """
         return super().get(request, *args, **kwargs)
 
@@ -561,8 +548,10 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
     )
     def post(self, request, *args, **kwargs):
         """
-        Adds a new confirmation to the pending multi-signature transaction associated with the
-        given Safe transaction hash. Multiple signatures can be submitted at once. This endpoint
+        Add a new confirmation to the pending multi-signature transaction.
+
+        The transaction is the one associated with the given Safe transaction hash.
+        Multiple signatures can be submitted at once. This endpoint
         does not support the use of delegates to make transactions trusted.
         """
         logger.info(
@@ -588,9 +577,7 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
     deprecated=True,
 )
 class SafeMultisigTransactionDetailView(RetrieveAPIView):
-    """
-    Returns a multi-signature transaction given its Safe transaction hash
-    """
+    """Returns a multi-signature transaction given its Safe transaction hash."""
 
     serializer_class = serializers.SafeMultisigTransactionResponseSerializer
     lookup_field = "safe_tx_hash"
@@ -605,7 +592,8 @@ class SafeMultisigTransactionDetailView(RetrieveAPIView):
 
     def delete(self, request, safe_tx_hash: HexStr):
         """
-        Removes the queued but not executed multi-signature transaction associated with the given Safe transaction hash.
+        Remove the queued but not executed multi-signature transaction associated with the given Safe transaction hash.
+
         Only the proposer or the delegate who proposed the transaction can delete it.
         If the transaction was proposed by a delegate, it must still be a valid delegate for the transaction proposer.
         An EOA is required to sign the following EIP-712 data:
@@ -673,6 +661,8 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
 
     def get_unique_nonce(self, address: str):
         """
+        Count the multisig transactions with different nonce.
+
         :param address:
         :return: Number of Multisig Transactions with different nonce
         """
@@ -685,13 +675,12 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
         return queryset.values("nonce").distinct().count()
 
     def get_serializer_class(self):
-        """
-        Proxy returning a serializer class according to the request's verb.
-        """
+        """Proxy returning a serializer class according to the request's verb."""
         if self.request.method == "GET":
             return serializers.SafeMultisigTransactionResponseSerializer
         elif self.request.method == "POST":
             return serializers.SafeMultisigTransactionSerializer
+        return None
 
     @extend_schema(
         deprecated=True,
@@ -712,7 +701,8 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
     )
     def get(self, request, *args, **kwargs):
         """
-        Returns all the multi-signature transactions for a given Safe address.
+        Return all the multi-signature transactions for a given Safe address.
+
         By default, only ``trusted`` multisig transactions are returned.
         """
         address = kwargs["address"]
@@ -748,8 +738,9 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
     )
     def post(self, request, address, format=None):
         """
-        Creates a multi-signature transaction for a given Safe account with its confirmations and
-        retrieves all the information related.
+        Create a multi-signature transaction for a given Safe account with its confirmations.
+
+        It retrieves all the information related.
         """
         if not fast_is_checksum_address(address):
             return Response(
@@ -778,7 +769,8 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
 
 def swagger_assets_parameters():
     """
-    Return the swagger doc of ERC20, ERC721 default filters
+    Return the swagger doc of ERC20, ERC721 default filters.
+
     Used for documentation purposes
 
     :return:
@@ -807,7 +799,8 @@ class SafeBalanceView(BannedSafeMixin, GenericAPIView):
 
     def get_parameters(self) -> tuple[bool, bool]:
         """
-        Parse query parameters:
+        Parse query parameters.
+
         :return: Tuple with only_trusted, exclude_spam
         """
         only_trusted = parse_boolean_query_param(
@@ -833,9 +826,7 @@ class SafeBalanceView(BannedSafeMixin, GenericAPIView):
         deprecated=False,
     )
     def get(self, request, address):
-        """
-        Get balance for Ether and ERC20 tokens of a given Safe account
-        """
+        """Get balance for Ether and ERC20 tokens of a given Safe account."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -891,7 +882,7 @@ class TransferView(RetrieveAPIView):
         self, transaction_hash: HexStr, trace_address: str
     ) -> TransferDict:
         """
-        Search an ethereum transfer by transaction hash and trace address
+        Search an ethereum transfer by transaction hash and trace address.
 
         :param transaction_hash: ethereum transaction hash
         :param trace_address: ethereum trace address
@@ -929,10 +920,7 @@ class TransferView(RetrieveAPIView):
     )
     @method_decorator(cache_page(60 * 60))  # 1 hour
     def get(self, request, transfer_id: str, *args, **kwargs) -> Response:
-        """
-        Returns a token transfer associated with the given transfer ID
-        """
-
+        """Return a token transfer associated with the given transfer ID."""
         if transfer_id and not is_valid_unique_transfer_id(transfer_id):
             return Response(
                 status=status.HTTP_400_BAD_REQUEST,
@@ -1027,7 +1015,8 @@ class SafeTransferListView(BannedSafeMixin, ListAPIView):
     @cache_txs_view_for_address(CacheSafeTxsView.LIST_TRANSFERS_VIEW_CACHE_KEY)
     def get(self, request, address, format=None):
         """
-        Returns the list of token transfers for a given Safe address.
+        Return the list of token transfers for a given Safe address.
+
         Only 1000 newest transfers will be returned.
         """
         if not fast_is_checksum_address(address):
@@ -1056,7 +1045,8 @@ class SafeIncomingTransferListView(SafeTransferListView):
     )
     def get(self, *args, **kwargs):
         """
-        Returns incoming ether/tokens transfers for a Safe.
+        Return incoming ether/tokens transfers for a Safe.
+
         Only 1000 newest transfers will be returned.
         """
         return super().get(*args, **kwargs)
@@ -1095,13 +1085,12 @@ class SafeCreationView(BannedSafeMixin, GenericAPIView):
     @method_decorator(cache_page(60 * 60))  # 1 hour
     def get(self, request, address, *args, **kwargs):
         """
-        Returns detailed information on the Safe creation transaction of a given Safe.
+        Return detailed information on the Safe creation transaction of a given Safe.
 
         Note: When event indexing is being used and multiple Safes are deployed in the same transaction
         the result might not be accurate due to the indexer not knowing which events belong to which Safe
         deployment.
         """
-
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1134,9 +1123,7 @@ class SafeInfoView(BannedSafeMixin, GenericAPIView):
         }
     )
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns detailed information of a given Safe account
-        """
+        """Return detailed information of a given Safe account."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1182,9 +1169,7 @@ class ModulesView(GenericAPIView):
     )
     @method_decorator(cache_page(15))  # 15 seconds
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns the list of Safes that have the provided module enabled
-        """
+        """Return the list of Safes that have the provided module enabled."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1219,9 +1204,7 @@ class OwnersView(GenericAPIView):
     )
     @method_decorator(cache_page(15))  # 15 seconds
     def get(self, request, address, *args, **kwargs):
-        """
-        Returns the list of Safe accounts that have the given address as their owner
-        """
+        """Return the list of Safe accounts that have the given address as their owner."""
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -1262,12 +1245,12 @@ class DataDecoderView(GenericAPIView):
     )
     def post(self, request, format=None):
         """
-        Returns the decoded data using the Safe Transaction Service internal ABI information given
-        the transaction data as a `0x` prefixed hexadecimal string.
+        Decode the transaction data, given as a `0x` prefixed hexadecimal string.
+
+        It uses the Safe Transaction Service internal ABI information.
         If the address of the receiving contract is provided, the decoded data will be more accurate,
         as in case of an ABI collision the Safe Transaction Service would know which ABI to use.
         """
-
         serializer = self.get_serializer(data=request.data)
 
         if not serializer.is_valid():
@@ -1310,7 +1293,8 @@ class SafeMultisigTransactionEstimateView(BannedSafeMixin, GenericAPIView):
     )
     def post(self, request, address, *args, **kwargs):
         """
-        Returns the estimated `safeTxGas` for a given Safe address and multi-signature transaction.
+        Return the estimated `safeTxGas` for a given Safe address and multi-signature transaction.
+
         Estimation is disabled for L2 networks, as this is only required for Safes with version < 1.3.0
         and those versions are not supported in L2 networks.
         """
@@ -1365,6 +1349,7 @@ class SafeMultisigTransactionEstimateView(BannedSafeMixin, GenericAPIView):
 
 class DelegateListView(ListCreateAPIView):
     """
+    List and add delegates.
 
     .. deprecated:: 4.38.0
        Deprecated in favor of V2 view supporting EIP712 signatures
@@ -1380,14 +1365,13 @@ class DelegateListView(ListCreateAPIView):
             return serializers.SafeDelegateResponseSerializer
         elif self.request.method == "POST":
             return serializers.DelegateSerializer
+        return None
 
     @extend_schema(
         deprecated=True, responses={400: OpenApiResponse(description="Invalid data")}
     )
     def get(self, request, **kwargs):
-        """
-        Returns a list with all the delegates
-        """
+        """Return a list with all the delegates."""
         return super().get(request, **kwargs)
 
     @extend_schema(
@@ -1399,8 +1383,10 @@ class DelegateListView(ListCreateAPIView):
     )
     def post(self, request, **kwargs):
         """
-        Adds a new Safe delegate with a custom label. Calls with same delegate but different label or
-        signer will update the label or delegator if a different one is provided
+        Add a new Safe delegate with a custom label.
+
+        Calls with same delegate but different label or signer will update the label or delegator if a different one
+        is provided
         For the signature we are using TOTP with `T0=0` and `Tx=3600`. TOTP is calculated by taking the
         Unix UTC epoch time (no milliseconds) and dividing by 3600 (natural division, no decimals)
         To generate the signature, this hash needs to be signed: keccak(checksummed address + str(int(current_epoch //
@@ -1415,6 +1401,7 @@ class DelegateListView(ListCreateAPIView):
 
 class DelegateDeleteView(GenericAPIView):
     """
+    Delete a delegate.
 
     .. deprecated:: 4.38.0
        Deprecated in favor of V2 view supporting EIP712 signatures
@@ -1437,9 +1424,10 @@ class DelegateDeleteView(GenericAPIView):
     )
     def delete(self, request, delegate_address, *args, **kwargs):
         """
-        Delete every pair delegate/delegator found. Signature is built the same way as for adding a delegate,
-        but in this case the signer can be either the `delegator` (owner) or the `delegate` itself.
-        Check `POST /delegates/`
+        Delete every pair delegate/delegator found.
+
+        Signature is built the same way as for adding a delegate, but in this case the signer can be either
+        the `delegator` (owner) or the `delegate` itself. Check `POST /delegates/`
         """
         if not fast_is_checksum_address(delegate_address):
             return Response(
@@ -1466,6 +1454,7 @@ class DelegateDeleteView(GenericAPIView):
 
 class SafeDelegateDestroyView(BannedSafeMixin, DestroyAPIView):
     """
+    Delete a delegate of a Safe.
 
     .. deprecated:: 4.38.0
        Deprecated in favor of V2 view supporting EIP712 signatures
@@ -1496,8 +1485,9 @@ class SafeDelegateDestroyView(BannedSafeMixin, DestroyAPIView):
     )
     def delete(self, request, address, delegate_address, *args, **kwargs):
         """
-        Delete a delegate for a Safe. Signature is built the same way that for adding a delegate.
-        Check `POST /delegates/`
+        Delete a delegate for a Safe.
+
+        Signature is built the same way that for adding a delegate. Check `POST /delegates/`
         """
         if not fast_is_checksum_address(address) or not fast_is_checksum_address(
             delegate_address
@@ -1570,9 +1560,7 @@ class SafeDelegateDestroyView(BannedSafeMixin, DestroyAPIView):
     },
 )
 class SafeExportView(BannedSafeMixin, GenericAPIView):
-    """
-    Export endpoint for CSV export feature - optimized for large datasets
-    """
+    """Export endpoint for CSV export feature - optimized for large datasets."""
 
     serializer_class = serializers.SafeExportTransactionSerializer
 
@@ -1590,9 +1578,9 @@ class SafeExportView(BannedSafeMixin, GenericAPIView):
     def get(self, request, address):
         """
         Get transactions optimized for CSV export with transfer information.
+
         The maximum limit allowed is 1000.
         """
-
         if not fast_is_checksum_address(address):
             return Response(
                 status=status.HTTP_422_UNPROCESSABLE_ENTITY,

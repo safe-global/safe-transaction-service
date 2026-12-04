@@ -2,6 +2,7 @@
 import logging
 from collections.abc import Callable
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.db import transaction
 
@@ -29,8 +30,6 @@ logger = logging.getLogger(__name__)
 class ReorgServiceProvider:
     def __new__(cls):
         if not hasattr(cls, "instance"):
-            from django.conf import settings
-
             cls.instance = ReorgService(
                 get_auto_ethereum_client(),
                 settings.ETH_REORG_BLOCKS,
@@ -53,6 +52,8 @@ class ReorgService:
         eth_reorg_rewind_blocks: int | None = 10,
     ):
         """
+        Set up the reorg service.
+
         :param ethereum_client:
         :param eth_reorg_blocks: Minimum number of blocks to consider a block confirmed and safe to rely on. In Mainnet
             10 blocks is considered safe
@@ -86,6 +87,8 @@ class ReorgService:
 
     def check_reorgs(self) -> int | None:
         """
+        Check for reorgs.
+
         :return: Number of the oldest block with reorg detected. `None` if not reorg found
         """
         first_not_confirmed_block = (
@@ -141,6 +144,7 @@ class ReorgService:
                         to_0x_hex_str(HexBytes(blockchain_block["hash"])),
                     )
                     return database_block.number
+        return None
 
     @transaction.atomic
     def reset_all_to_block(self, block_number: int) -> int:
@@ -163,6 +167,8 @@ class ReorgService:
     @transaction.atomic
     def recover_from_reorg(self, reorg_block_number: int) -> int:
         """
+        Recover from a reorg.
+
         Reset database fields to a block to start reindexing from that block
         and remove blocks greater or equal than `reorg_block_number`.
 

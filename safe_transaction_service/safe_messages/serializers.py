@@ -33,6 +33,8 @@ class SafeMessageSignatureParserMixin:
         safe_message: SafeMessage | None,
     ) -> tuple[ChecksumAddress, SafeSignatureType]:
         """
+        Get the valid owner from the signatures.
+
         :param safe_signatures:
         :param safe_address:
         :param safe_message: Safe message database object (if already created)
@@ -53,12 +55,14 @@ class SafeMessageSignatureParserMixin:
 
         owner = safe_signatures[0].owner
         signature_type = safe_signatures[0].signature_type
-        if safe_message:
-            # Check signature is not already in database
-            if SafeMessageConfirmation.objects.filter(
+        # Check signature is not already in database
+        if (
+            safe_message
+            and SafeMessageConfirmation.objects.filter(
                 safe_message=safe_message, owner=owner
-            ).exists():
-                raise ValidationError(f"Signature for owner {owner} already exists")
+            ).exists()
+        ):
+            raise ValidationError(f"Signature for owner {owner} already exists")
 
         owners = get_safe_owners(safe_address)
         if owner in settings.BANNED_EOAS:
@@ -224,7 +228,7 @@ class SafeMessageResponseSerializer(serializers.Serializer):
 
     def get_confirmations(self, obj: SafeMessage) -> dict[str, Any]:
         """
-        Filters confirmations queryset
+        Serialize the confirmations of the message.
 
         :param obj: SafeMessage instance
         :return: Serialized queryset
@@ -235,7 +239,7 @@ class SafeMessageResponseSerializer(serializers.Serializer):
 
     def get_prepared_signature(self, obj: SafeMessage) -> str | None:
         """
-        Prepared signature sorted by owner.
+        Build the signature sorted by owner.
 
         Note: this is a raw concatenation of per-owner confirmations and is only directly
         usable when every confirmation is an EOA signature. For messages with ``CONTRACT_SIGNATURE``
@@ -249,9 +253,11 @@ class SafeMessageResponseSerializer(serializers.Serializer):
 
     def get_prepared_signature_eip1271(self, obj: SafeMessage) -> str | None:
         """
-        Single EIP-1271 signature ready to be consumed as a ``SafeSignature`` whose owner is
-        ``obj.safe`` (e.g. for ``/api/v2/delegates/`` when the delegator is a Safe). Handles
-        both EOA-only and ``CONTRACT_SIGNATURE`` confirmations, including nested ones.
+        Build a single EIP-1271 signature of the Safe.
+
+        It is ready to be consumed as a ``SafeSignature`` whose owner is ``obj.safe``
+        (e.g. for ``/api/v2/delegates/`` when the delegator is a Safe). Handles both
+        EOA-only and ``CONTRACT_SIGNATURE`` confirmations, including nested ones.
 
         :param obj: SafeMessage instance
         :return: Hex-encoded signature, or ``None`` if there are no parseable confirmations yet

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-from .base import *  # noqa
-from .base import env
+from .base import *
 from .base import (
-    REDIS_URL,
     REDIS_CONNECTION_TIMEOUT_SECONDS,
-    REDIS_TIMEOUT_SECONDS,
     REDIS_POOL_MAX_CONNECTIONS,
+    REDIS_TIMEOUT_SECONDS,
+    REDIS_URL,
+    env,
 )
 
 # GENERAL
@@ -17,8 +17,8 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["*"])
 
 # DATABASES
 # ------------------------------------------------------------------------------
-# DATABASES['default'] = env.db('DATABASE_URL')  # noqa F405
-DATABASES["default"]["ATOMIC_REQUESTS"] = False  # noqa F405
+# DATABASES['default'] = env.db('DATABASE_URL')
+DATABASES["default"]["ATOMIC_REQUESTS"] = False
 
 # CACHES
 # ------------------------------------------------------------------------------
@@ -64,4 +64,4 @@ ADMIN_URL = env("DJANGO_ADMIN_URL", default="admin/")
 
 # Gunicorn
 # ------------------------------------------------------------------------------
-INSTALLED_APPS += ["gunicorn"]  # noqa F405
+INSTALLED_APPS += ["gunicorn"]

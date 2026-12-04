@@ -40,6 +40,8 @@ def start_http_server(
     ssl_context: ssl.SSLContext | None = None,
 ) -> ThreadingHTTPServer:
     """
+    Start an http server for the test.
+
     :param ssl_context: serves https with it when given
     :return: server listening on a free loopback port, stopped when ``test_case`` ends
     """

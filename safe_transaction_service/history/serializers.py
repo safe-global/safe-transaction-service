@@ -173,7 +173,8 @@ class SafeMultisigConfirmationSerializer(serializers.Serializer):
             },
         ):
             logger.info(
-                f"Multisigconfirmation {'Created' if created else 'Updated'}",
+                "Multisigconfirmation %s",
+                "Created" if created else "Updated",
                 extra={"extra_data": multisig_confirmation.to_dict()},
             )
             multisig_confirmations.append(multisig_confirmation)
@@ -331,14 +332,14 @@ class SafeMultisigTransactionSerializer(SafeMultisigTxSerializer):
         safe_tx_hash = self.validated_data["contract_transaction_hash"]
         origin = self.validated_data["origin"]
         trusted = self.validated_data["trusted"]
-        if not trusted:
-            # Check user permission
-            if (
-                self.context
-                and (request := self.context.get("request"))
-                and (user := request.user)
-            ):
-                trusted = user.has_perm("history.create_trusted")
+        # Check user permission
+        if (
+            not trusted
+            and self.context
+            and (request := self.context.get("request"))
+            and (user := request.user)
+        ):
+            trusted = user.has_perm("history.create_trusted")
 
         proposed_by_delegate = None
         if self.validated_data["sender"] in self.validated_data["safe_owners"]:
@@ -395,7 +396,8 @@ class SafeMultisigTransactionSerializer(SafeMultisigTxSerializer):
             )
 
         logger.info(
-            f"MultisigTransaction {'Created' if created else 'Updated'}",
+            "MultisigTransaction %s",
+            "Created" if created else "Updated",
             extra={
                 "extra_data": multisig_transaction.to_dict(),
             },
@@ -416,7 +418,8 @@ class SafeMultisigTransactionSerializer(SafeMultisigTxSerializer):
             },
         ):
             logger.info(
-                f"MultisigConfirmation {'Created' if created else 'Updated'}",
+                "MultisigConfirmation %s",
+                "Created" if created else "Updated",
                 extra={
                     "extra_data": multisig_confirmation.to_dict(),
                 },
@@ -453,9 +456,7 @@ class SafeMultisigTransactionEstimateSerializer(serializers.Serializer):
 
 
 class DelegateSerializerMixin:
-    """
-    Mixin to validate delegate operations data
-    """
+    """Mixin to validate delegate operations data."""
 
     def validate_safe_address_and_delegator(
         self, safe_address: ChecksumAddress, delegator: ChecksumAddress
@@ -533,7 +534,7 @@ class DelegateSerializerV2(DelegateSerializerMixin, serializers.Serializer):
         self, expiry_date: datetime.datetime | None
     ) -> datetime.datetime | None:
         """
-        Make sure ``expiry_date`` is not previous to the current timestamp
+        Make sure ``expiry_date`` is not previous to the current timestamp.
 
         :param expiry_date:
         :return: `expiry_date`
@@ -782,10 +783,11 @@ class SafeMultisigTransactionResponseSerializer(SafeMultisigTxSerializer):
     def get_block_number(self, obj: MultisigTransaction) -> int | None:
         if obj.ethereum_tx_id:
             return obj.ethereum_tx.block_id
+        return None
 
     def get_confirmations(self, obj: MultisigTransaction) -> dict[str, Any]:
         """
-        Validate and check integrity of confirmations queryset
+        Validate and check integrity of confirmations queryset.
 
         :param obj: MultisigConfirmation instance
         :return: Serialized queryset
@@ -798,34 +800,40 @@ class SafeMultisigTransactionResponseSerializer(SafeMultisigTxSerializer):
     def get_executor(self, obj: MultisigTransaction) -> str | None:
         if obj.ethereum_tx_id:
             return obj.ethereum_tx._from
+        return None
 
     def get_fee(self, obj: MultisigTransaction) -> str | None:
         # Rough estimate of the network-level gas cost: gas_used * gas_price.
         # This differs from `payment`, which is the exact refund paid by the Safe
         # to the executor as emitted in the ExecutionSuccess/ExecutionFailure event.
-        if obj.ethereum_tx:
-            if obj.ethereum_tx.gas_used and obj.ethereum_tx.gas_price:
-                return str(obj.ethereum_tx.gas_used * obj.ethereum_tx.gas_price)
+        if obj.ethereum_tx and obj.ethereum_tx.gas_used and obj.ethereum_tx.gas_price:
+            return str(obj.ethereum_tx.gas_used * obj.ethereum_tx.gas_price)
+        return None
 
     def get_payment(self, obj: MultisigTransaction) -> str | None:
         if obj.payment is not None:
             return str(obj.payment)
+        return None
 
     def get_eth_gas_price(self, obj: MultisigTransaction) -> str | None:
         if obj.ethereum_tx and obj.ethereum_tx.gas_price:
             return str(obj.ethereum_tx.gas_price)
+        return None
 
     def get_max_fee_per_gas(self, obj: MultisigTransaction) -> str | None:
         if obj.ethereum_tx and obj.ethereum_tx.max_fee_per_gas:
             return str(obj.ethereum_tx.max_fee_per_gas)
+        return None
 
     def get_max_priority_fee_per_gas(self, obj: MultisigTransaction) -> str | None:
         if obj.ethereum_tx and obj.ethereum_tx.max_priority_fee_per_gas:
             return str(obj.ethereum_tx.max_priority_fee_per_gas)
+        return None
 
     def get_gas_used(self, obj: MultisigTransaction) -> int | None:
         if obj.ethereum_tx and obj.ethereum_tx.gas_used:
             return obj.ethereum_tx.gas_used
+        return None
 
     def get_is_successful(self, obj: MultisigTransaction) -> bool | None:
         return None if obj.failed is None else not obj.failed
@@ -846,6 +854,7 @@ class SafeMultisigTransactionResponseSerializer(SafeMultisigTxSerializer):
             return get_data_decoded_from_data(
                 obj.data if obj.data else b"", address=obj.to
             )
+        return None
 
     @extend_schema_field(HexadecimalField(allow_null=True, required=False))
     def get_signatures(self, obj: MultisigTransaction):
@@ -1030,6 +1039,8 @@ class TransferWithTokenInfoResponseSerializer(TransferResponseSerializer):
 
     def get_type(self, obj: TransferDict) -> str:
         """
+        Get the type of a transfer.
+
         Sometimes ERC20/721 `Transfer` events look the same, if token info is available better use that information
         to check
 
@@ -1040,25 +1051,22 @@ class TransferWithTokenInfoResponseSerializer(TransferResponseSerializer):
         if transfer_type in (
             TransferType.ERC20_TRANSFER.name,
             TransferType.ERC721_TRANSFER.name,
-        ):
-            if token := obj["token"]:
-                decimals = (
-                    token["decimals"] if isinstance(token, dict) else token.decimals
-                )
-                if decimals is None:
-                    transfer_type = TransferType.ERC721_TRANSFER.name
-                    if obj["_token_id"] is None:
-                        obj["_token_id"], obj["_value"] = (
-                            obj["_value"],
-                            obj["_token_id"],
-                        )
-                else:
-                    transfer_type = TransferType.ERC20_TRANSFER.name
-                    if obj["_value"] is None:
-                        obj["_token_id"], obj["_value"] = (
-                            obj["_value"],
-                            obj["_token_id"],
-                        )
+        ) and (token := obj["token"]):
+            decimals = token["decimals"] if isinstance(token, dict) else token.decimals
+            if decimals is None:
+                transfer_type = TransferType.ERC721_TRANSFER.name
+                if obj["_token_id"] is None:
+                    obj["_token_id"], obj["_value"] = (
+                        obj["_value"],
+                        obj["_token_id"],
+                    )
+            else:
+                transfer_type = TransferType.ERC20_TRANSFER.name
+                if obj["_value"] is None:
+                    obj["_token_id"], obj["_value"] = (
+                        obj["_value"],
+                        obj["_token_id"],
+                    )
         return transfer_type
 
 
@@ -1135,12 +1143,11 @@ class EthereumTxWithTransfersResponseSerializer(serializers.Serializer):
     def get_block_number(self, obj: EthereumTx) -> int | None:
         if obj.block_id:
             return obj.block_id
+        return None
 
 
 class AllTransactionsSchemaSerializer(serializers.Serializer):
-    """
-    Just for the purpose of documenting, don't use it
-    """
+    """Just for the purpose of documenting, don't use it."""
 
     tx_type_1 = SafeModuleTransactionWithTransfersResponseSerializer()
     tx_type_2 = SafeMultisigTransactionWithTransfersResponseSerializer()
@@ -1148,9 +1155,7 @@ class AllTransactionsSchemaSerializer(serializers.Serializer):
 
 
 class AllTransactionsSchemaSerializerV2(serializers.Serializer):
-    """
-    Just for the purpose of documenting, don't use it
-    """
+    """Just for the purpose of documenting, don't use it."""
 
     tx_type_1 = SafeModuleTransactionWithTransfersResponseSerializer()
     tx_type_2 = SafeMultisigTransactionWithTransfersResponseSerializerV2()
@@ -1162,6 +1167,8 @@ class AllTransactionsSchemaSerializerV2(serializers.Serializer):
 
 class SafeDelegateDeleteSerializer(serializers.Serializer):
     """
+    Serializer to delete a Safe delegate.
+
     .. deprecated:: 3.3.0
        Deprecated in favour of DelegateDeleteSerializer
     """
@@ -1177,6 +1184,8 @@ class SafeDelegateDeleteSerializer(serializers.Serializer):
         delegate: ChecksumAddress,
     ) -> list[ChecksumAddress]:
         """
+        Get the valid delegators for a Safe.
+
         :param ethereum_client:
         :param safe_address:
         :param delegate:
@@ -1193,7 +1202,7 @@ class SafeDelegateDeleteSerializer(serializers.Serializer):
         valid_delegators: list[ChecksumAddress],
     ) -> ChecksumAddress | None:
         """
-        Checks signature and returns a valid owner if found, None otherwise
+        Check the signature and return a valid owner if found, None otherwise.
 
         :param ethereum_client:
         :param safe_address:
@@ -1220,6 +1229,7 @@ class SafeDelegateDeleteSerializer(serializers.Serializer):
                     f"for delegator={delegator} is not valid"
                 )
             return delegator
+        return None
 
     def validate(self, attrs):
         super().validate(attrs)
@@ -1261,7 +1271,8 @@ class SafeDelegateDeleteSerializer(serializers.Serializer):
 
 class DelegateSignatureCheckerMixin:
     """
-    Mixin to include delegate signature validation
+    Mixin to include delegate signature validation.
+
     .. deprecated:: 4.38.0
        Deprecated in favour of DelegateSerializerMixin
     """
@@ -1274,7 +1285,7 @@ class DelegateSignatureCheckerMixin:
         delegator: ChecksumAddress,
     ) -> bool:
         """
-        Verifies signature to check if it matches the delegator
+        Verify the signature to check if it matches the delegator.
 
         :param ethereum_client:
         :param signature:
@@ -1305,6 +1316,8 @@ class DelegateSignatureCheckerMixin:
 
 class DelegateSerializer(DelegateSignatureCheckerMixin, serializers.Serializer):
     """
+    Serializer to add a delegate.
+
     .. deprecated:: 4.38.0
        Deprecated in favour of DelegateSerializerV2
     """
@@ -1373,6 +1386,8 @@ class DelegateSerializer(DelegateSignatureCheckerMixin, serializers.Serializer):
 
 class DelegateDeleteSerializer(DelegateSignatureCheckerMixin, serializers.Serializer):
     """
+    Serializer to delete a delegate.
+
     .. deprecated:: 4.38.0
        Deprecated in favour of DelegateDeleteSerializerV2
     """
@@ -1420,9 +1435,7 @@ class SafeExportTransactionRequestParams(serializers.Serializer):
 
 
 class SafeExportTransactionSerializer(serializers.Serializer):
-    """
-    Serializer for the export endpoint that returns transaction data optimized for CSV export
-    """
+    """Serializer for the export endpoint that returns transaction data optimized for CSV export."""
 
     safe = EthereumAddressField()
     _from = EthereumAddressField()

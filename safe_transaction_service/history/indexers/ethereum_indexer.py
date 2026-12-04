@@ -26,7 +26,8 @@ class FindRelevantElementsException(IndexingException):
 
 class EthereumIndexer(ABC):
     """
-    This service allows indexing of Ethereum blockchain.
+    Base service to index the Ethereum blockchain.
+
     `database_field` should be defined with the field used to store the current block number for a monitored address
     `find_relevant_elements` elements should be defined with the query to get the relevant txs/events/etc.
     `process_elements` defines what happens with elements found
@@ -47,6 +48,8 @@ class EthereumIndexer(ABC):
         **kwargs,
     ):
         """
+        Set up the indexer.
+
         :param ethereum_client:
         :param confirmations: Don't index last `confirmations` blocks to prevent from reorgs
         :param block_process_limit: Number of blocks to scan at a time for relevant data. `0` == `No limit`
@@ -80,9 +83,7 @@ class EthereumIndexer(ABC):
     def _is_processed(
         self, tx_hash: HexStr | bytes, block_hash: HexStr | bytes | None, index: int = 0
     ) -> bool:
-        """
-        Helper to check if an element was already processed.
-        """
+        """Check if an element was already processed."""
         return self.element_already_processed_checker.is_processed(
             tx_hash, block_hash, index
         )
@@ -90,17 +91,13 @@ class EthereumIndexer(ABC):
     def _mark_processed(
         self, tx_hash: HexStr | bytes, block_hash: HexStr | bytes | None, index: int = 0
     ) -> bool:
-        """
-        Helper to mark an element as processed.
-        """
+        """Mark an element as processed."""
         return self.element_already_processed_checker.mark_as_processed(
             tx_hash, block_hash, index
         )
 
     def _prefetch_ethereum_txs(self, tx_hashes: Sequence[HexStr | bytes]):
-        """
-        Prefetch and store EthereumTxs for the provided hashes.
-        """
+        """Prefetch and store EthereumTxs for the provided hashes."""
         if not tx_hashes:
             return []
         logger.debug("Prefetching and storing %d ethereum txs", len(tx_hashes))
@@ -112,6 +109,8 @@ class EthereumIndexer(ABC):
     @abstractmethod
     def database_field(self) -> str:
         """
+        Get the database field that stores the scan status.
+
         :return: Database field for `database_queryset` to store scan status
         """
 
@@ -119,6 +118,8 @@ class EthereumIndexer(ABC):
     @abstractmethod
     def database_queryset(self) -> QuerySet:
         """
+        Get the queryset of the objects being scanned.
+
         :return: Queryset of objects being scanned
         """
 
@@ -131,7 +132,7 @@ class EthereumIndexer(ABC):
         current_block_number: int | None = None,
     ) -> Sequence[Any]:
         """
-        Find blockchain relevant elements for the `addresses`
+        Find blockchain relevant elements for the `addresses`.
 
         :param addresses:
         :param from_block_number:
@@ -142,7 +143,7 @@ class EthereumIndexer(ABC):
 
     def process_element(self, element: Any) -> list[Any]:
         """
-        Process provided `element` to retrieve relevant data (internal txs, events...)
+        Process provided `element` to retrieve relevant data (internal txs, events...).
 
         :param element:
         :return:
@@ -169,6 +170,8 @@ class EthereumIndexer(ABC):
         current_block_number: int | None = None,
     ) -> tuple[int, int] | None:
         """
+        Get the block range to search for relevant elements.
+
         :param addresses:
         :param current_block_number: To prevent fetching it again
         :return: Minimum common `from_block_number` and `to_block_number` for search of relevant `tx hashes`
@@ -206,6 +209,8 @@ class EthereumIndexer(ABC):
         self, from_block_number: int, current_block_number: int
     ) -> int:
         """
+        Get the top block number to process.
+
         :param from_block_number:
         :param current_block_number:
 
@@ -220,6 +225,8 @@ class EthereumIndexer(ABC):
         self, addresses: set[ChecksumAddress] | None = None
     ) -> int | None:
         """
+        Get the minimum block number of the ``addresses``.
+
         :param addresses:
         :return: Minimum block number for all the `addresses` provided. If not provided, return
             minimum block number for every `address` on the table.
@@ -246,6 +253,8 @@ class EthereumIndexer(ABC):
 
     def get_monitored_addresses(self) -> set[ChecksumAddress]:
         """
+        Get every monitored address.
+
         :return: Every monitored address (e.g. for reindexing). Checksummed strings
             by default; subclasses holding another representation override this.
         """
@@ -255,11 +264,11 @@ class EthereumIndexer(ABC):
         self, current_block_number: int
     ) -> set[ChecksumAddress]:
         """
+        Get the addresses that are almost updated.
 
         :param current_block_number:
         :return: Addresses almost updated (< `updated_blocks_behind` blocks) to be processed
         """
-
         logger.debug(
             "%s: Retrieving almost updated monitored addresses", self.__class__.__name__
         )
@@ -287,6 +296,8 @@ class EthereumIndexer(ABC):
         self, current_block_number: int
     ) -> set[ChecksumAddress]:
         """
+        Get the addresses that are not updated.
+
         :param current_block_number:
         :return: Addresses not updated (> `updated_blocks_behind` blocks) to be processed
         """
@@ -317,12 +328,13 @@ class EthereumIndexer(ABC):
         to_block_number: int,
     ) -> int:
         """
+        Update the block number of the monitored addresses.
+
         :param addresses: Addresses to have the block number updated
         :param from_block_number: Make sure that no reorg has happened checking that block number was not rolled back
         :param to_block_number: Block number to be updated
         :return: Number of addresses updated
         """
-
         logger.debug(
             "%s: Updating monitored addresses",
             self.__class__.__name__,
@@ -363,10 +375,10 @@ class EthereumIndexer(ABC):
     @contextmanager
     def auto_adjust_block_limit(self, from_block_number: int, to_block_number: int):
         """
-        Optimize number of elements processed every time (block process limit)
-        based on how fast the block interval is retrieved
-        """
+        Optimize number of elements processed every time (block process limit).
 
+        The limit is based on how fast the block interval is retrieved
+        """
         # Check that we are processing the `block_process_limit`, if not, measures are not valid
         if not (
             self.block_auto_process_limit
@@ -426,7 +438,7 @@ class EthereumIndexer(ABC):
         current_block_number: int | None = None,
     ) -> tuple[Sequence[Any], int | None, int, bool]:
         """
-        Find and process relevant data for `addresses`, then store and return it
+        Find and process relevant data for `addresses`, then store and return it.
 
         :param addresses: Addresses to process
         :param current_block_number: To prevent fetching it again
@@ -459,14 +471,14 @@ class EthereumIndexer(ABC):
             Timeout,
             ValueError,
             Web3RPCError,
-        ) as e:
+        ):
             self.block_process_limit = max(self.block_process_limit // 2, 1)
             logger.info(
                 "%s: block_process_limit halved to %d after error",
                 self.__class__.__name__,
                 self.block_process_limit,
             )
-            raise e
+            raise
 
         if not self.update_monitored_addresses(
             addresses, from_block_number, to_block_number
@@ -479,7 +491,7 @@ class EthereumIndexer(ABC):
 
     def start(self) -> tuple[int, int]:
         """
-        Find and process relevant data for existing database addresses
+        Find and process relevant data for existing database addresses.
 
         :return: (number of elements processed, number of blocks processed)
         """

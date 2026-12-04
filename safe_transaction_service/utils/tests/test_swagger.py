@@ -68,10 +68,7 @@ class TestSchemaView(TestCase):
         return response.json()
 
     def test_schema_declares_optional_bearer_api_key(self):
-        """
-        `bearerAuth` is the only scheme, optional at the root, and no operation
-        overrides it
-        """
+        """`bearerAuth` is the only scheme, optional at the root, and no operation overrides it."""
         schema = self.get_schema()
 
         security_schemes = schema["components"]["securitySchemes"]
@@ -89,6 +86,8 @@ class TestSchemaView(TestCase):
 
     def test_every_operation_allows_anonymous_access(self):
         """
+        Every operation allows anonymous access.
+
         The hook documents the API key as optional everywhere, so a view that
         needs authentication must be excluded from the schema
         """
@@ -110,7 +109,7 @@ class TestSchemaView(TestCase):
 
     @override_settings(SCHEMA_SERVER_URL="https://api.example.com")
     def test_schema_conventional_alias(self):
-        """`openapi.json` serves the same JSON schema as `schema/`, also behind the proxy"""
+        """`openapi.json` serves the same JSON schema as `schema/`, also behind the proxy."""
         for prefix in ("", PREFIX):
             with self.subTest(prefix=prefix):
                 schema = self.get_schema(prefix=prefix)
@@ -130,7 +129,7 @@ class TestSchemaView(TestCase):
                     )
 
     def test_schema_excludes_analytics(self):
-        """The admin-only analytics endpoint is not in the public schema"""
+        """The admin-only analytics endpoint is not in the public schema."""
         paths = self.get_schema()["paths"]
 
         self.assertNotIn(
@@ -141,10 +140,7 @@ class TestSchemaView(TestCase):
 
     @override_settings(SCHEMA_SERVER_URL="https://api.example.com/")
     def test_schema_servers_match_prefixed_paths(self):
-        """
-        Behind the proxy, the server URL (without a trailing `/`) plus each path
-        gives the public URL
-        """
+        """Behind the proxy, the server URL (without a trailing `/`) plus each path gives the public URL."""
         schema = self.get_schema(prefix=PREFIX)
 
         self.assertEqual(schema["servers"], [{"url": "https://api.example.com"}])
@@ -158,7 +154,7 @@ class TestSchemaView(TestCase):
 
     @override_settings(SCHEMA_SERVER_URL="https://api.example.com")
     def test_schema_without_prefix_has_no_servers(self):
-        """A request without the proxy prefix gets relative paths and no `servers`"""
+        """A request without the proxy prefix gets relative paths and no `servers`."""
         schema = self.get_schema()
 
         self.assertNotIn("servers", schema)
@@ -166,14 +162,14 @@ class TestSchemaView(TestCase):
 
     @override_settings(SCHEMA_SERVER_URL=None)
     def test_schema_servers_without_server_url(self):
-        """Without `SCHEMA_SERVER_URL` there is no `servers`, also behind the proxy"""
+        """Without `SCHEMA_SERVER_URL` there is no `servers`, also behind the proxy."""
         self.assertNotIn("servers", self.get_schema(prefix=PREFIX))
 
     @override_settings(
         SCHEMA_SERVER_URL="https://api.example.com", CACHES=LOCAL_STORAGE_LOCMEM
     )
     def test_schema_cache_is_per_prefix(self):
-        """A cached schema fetched without the prefix is not served behind the proxy"""
+        """A cached schema fetched without the prefix is not served behind the proxy."""
         caches["local_storage"].clear()
         self.assertNotIn("servers", self.get_schema())
 
@@ -187,8 +183,9 @@ class TestSchemaView(TestCase):
     )
     def test_schema_cache_varies_on_prefix_value(self):
         """
-        A prefix that is a string prefix of the request path (`/sch`) gets its own
-        cache entry, so it cannot decide the schema of unprefixed fetches
+        A prefix that is a string prefix of the request path gets its own cache entry.
+
+        This way the prefix (`/sch`) cannot decide the schema of unprefixed fetches
         """
         caches["local_storage"].clear()
         self.assertIn("servers", self.get_schema(prefix="/sch"))
@@ -219,10 +216,7 @@ class TestSwaggerView(TestCase):
 
     @override_settings(CACHES=LOCAL_STORAGE_LOCMEM)
     def test_swagger_page_csrf_token_is_per_visitor(self):
-        """
-        Each visitor gets a Swagger page with a CSRF token that matches their own
-        CSRF cookie
-        """
+        """Each visitor gets a Swagger page with a CSRF token that matches their own CSRF cookie."""
         caches["local_storage"].clear()
         client_a = Client(enforce_csrf_checks=True)
         client_b = Client(enforce_csrf_checks=True)
