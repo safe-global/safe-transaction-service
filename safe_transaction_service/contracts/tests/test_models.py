@@ -6,6 +6,7 @@ from django.db import IntegrityError
 from django.db.transaction import atomic
 from django.test import TestCase
 
+from hexbytes import HexBytes
 from safe_eth.eth.tests.clients.mocks import sourcify_safe_metadata
 
 from ..models import Contract, ContractAbi, get_contract_logo_path, validate_abi
@@ -41,6 +42,25 @@ class TestContractAbi(TestCase):
         ContractAbi(abi={}, description=description).save()
         contract_abi.refresh_from_db()
         self.assertEqual(contract_abi.description, description)
+
+    def test_contract_abi_save_update_fields(self):
+        """`abi_hash` is saved with any `update_fields` iterable, and the caller's one is not changed."""
+        for update_fields in (("abi",), ["abi"], {"abi"}):
+            with self.subTest(update_fields=update_fields):
+                contract_abi = ContractAbiFactory()
+                contract_abi.abi = [
+                    {
+                        "anonymous": False,
+                        "inputs": [],
+                        "name": f"UpdateFields{type(update_fields).__name__.title()}",
+                        "type": "event",
+                    }
+                ]
+                contract_abi.save(update_fields=update_fields)
+                self.assertEqual(update_fields, type(update_fields)(["abi"]))
+                saved_abi_hash = contract_abi.abi_hash
+                contract_abi.refresh_from_db()
+                self.assertEqual(HexBytes(contract_abi.abi_hash), saved_abi_hash)
 
 
 class TestContract(TestCase):
