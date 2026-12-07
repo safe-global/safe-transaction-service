@@ -65,8 +65,11 @@ class ContractAbi(models.Model):
 
     def save(self, *args, **kwargs) -> None:
         update_fields = kwargs.get("update_fields")
-        if update_fields and "abi_hash" not in update_fields:
-            kwargs["update_fields"] = [*update_fields, "abi_hash"]
+        if update_fields is not None:
+            update_fields = list(update_fields)
+            if update_fields and "abi_hash" not in update_fields:
+                update_fields.append("abi_hash")
+            kwargs["update_fields"] = update_fields
         if isinstance(self.abi, str):
             self.abi = json.loads(self.abi)
         self.abi_hash = fast_keccak(

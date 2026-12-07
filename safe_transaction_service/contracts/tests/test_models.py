@@ -44,22 +44,32 @@ class TestContractAbi(TestCase):
         self.assertEqual(contract_abi.description, description)
 
     def test_contract_abi_save_update_fields(self):
-        """`abi_hash` is saved with any `update_fields` iterable, and the caller's one is not changed."""
-        for update_fields in (("abi",), ["abi"], {"abi"}):
-            with self.subTest(update_fields=update_fields):
+        """`abi` and `abi_hash` are saved with any `update_fields` iterable, and the caller's one is not changed."""
+        update_fields_by_case = {
+            "tuple": ("abi",),
+            "list": ["abi"],
+            "set": {"abi"},
+            "generator": (field for field in ("abi",)),
+        }
+        for case_name, update_fields in update_fields_by_case.items():
+            with self.subTest(case_name=case_name):
                 contract_abi = ContractAbiFactory()
-                contract_abi.abi = [
+                new_abi = [
                     {
                         "anonymous": False,
                         "inputs": [],
-                        "name": f"UpdateFields{type(update_fields).__name__.title()}",
+                        "name": f"UpdateFields{case_name.title()}",
                         "type": "event",
                     }
                 ]
+                contract_abi.abi = new_abi
                 contract_abi.save(update_fields=update_fields)
-                self.assertEqual(update_fields, type(update_fields)(["abi"]))
+                if case_name != "generator":
+                    # A generator is consumed by `save`, so there is nothing to compare
+                    self.assertEqual(update_fields, type(update_fields)(["abi"]))
                 saved_abi_hash = contract_abi.abi_hash
                 contract_abi.refresh_from_db()
+                self.assertEqual(contract_abi.abi, new_abi)
                 self.assertEqual(HexBytes(contract_abi.abi_hash), saved_abi_hash)
 
 
