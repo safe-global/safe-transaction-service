@@ -10,7 +10,6 @@ from django.views.decorators.vary import vary_on_headers
 
 from drf_spectacular.views import (
     SpectacularAPIView,
-    SpectacularRedocView,
     SpectacularSwaggerView,
 )
 
@@ -46,11 +45,6 @@ swagger_urlpatterns = [
         schema_json_view,
         {"format": "json"},
         name="schema-openapi-json",
-    ),
-    path(
-        "redoc/",
-        cached_schema_view(SpectacularRedocView.as_view(url_name="schema-redoc")),
-        name="schema-redoc",
     ),
 ]
 
