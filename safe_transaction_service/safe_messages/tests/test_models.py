@@ -228,7 +228,6 @@ class TestSafeMessage(SafeTestCaseMixin, TestCase):
             bytes(contract_sig_in_inner.contract_signature), bytes(nested_eoa_sig)
         )
 
-
     def test_build_signature_with_two_contract_signatures(self):
         """
         Regression test for #3154: two contract signature confirmations.
