@@ -3,7 +3,6 @@ from logging import getLogger
 
 from django.db import models
 from django.db.models import JSONField
-
 from hexbytes import HexBytes
 from model_utils.models import TimeStampedModel
 from safe_eth.eth.django.models import (
@@ -46,32 +45,14 @@ class SafeMessage(TimeStampedModel):
         message_hash = to_0x_hex_str(HexBytes(self.message_hash))
         return f"Safe Message {message_hash} - {message}"
 
-    def build_signature(self) -> bytes:
-        return b"".join(
-            [
-                HexBytes(signature)
-                for _, signature in sorted(
-                    self.confirmations.values_list("owner", "signature"),
-                    key=lambda tup: tup[0].lower(),
-                )
-            ]
-        )
-
-    def build_eip1271_signature(self) -> bytes:
+    def _parse_confirmations(self) -> list[SafeSignature]:
         """
-        Build a single EIP-1271 signature claiming ``self.safe`` as signer.
+        Parse every stored confirmation into a single ``SafeSignature``.
 
-        The inner multi-owner blob is assembled in the format expected by Safe's
-        ``checkSignatures`` (statics first, dynamics last with cumulative offsets).
+        Confirmations that do not parse into exactly one signature are skipped
+        with a warning, the same behaviour ``build_eip1271_signature`` had.
 
-        Unlike ``build_signature``, which naively concatenates per-owner confirmations and
-        works only when every confirmation is an EOA signature, this produces a blob that is
-        directly usable wherever a single ``SafeSignature`` signed by this Safe is expected
-        (e.g. as the ``signature`` body for ``/api/v2/delegates/`` when the delegator is a
-        Safe). The consumer does not need to wrap or rewrite offsets.
-
-        :return: Wrapped ``CONTRACT_SIGNATURE`` bytes (``v=0 | r=safe | s=65 | length | inner``)
-            or ``b""`` if there are no parseable confirmations yet.
+        :return: Parsed signatures, in confirmation order (sorting happens on export)
         """
         message_hash = HexBytes(self.message_hash)
         parsed_signatures: list[SafeSignature] = []
@@ -88,13 +69,51 @@ class SafeMessage(TimeStampedModel):
                 )
                 continue
             parsed_signatures.append(parsed[0])
+        return parsed_signatures
 
+    def build_signature(self) -> bytes:
+        """
+        Build the multi-owner signature blob for this message.
+
+        The blob is assembled in the format expected by Safe's
+        ``checkSignatures``: every static part first, then the dynamic parts,
+        with contract signature offsets pointing past all the static parts.
+        It works for EOA and contract (EIP-1271) confirmations alike; a plain
+        concatenation of the stored confirmations would put the second static
+        part after the first contract signature's data and the Safe would
+        reject it with ``GS021``.
+
+        :return: Assembled signature bytes, or ``b""`` if there are no
+            parseable confirmations yet.
+        """
+        parsed_signatures = self._parse_confirmations()
         if not parsed_signatures:
             return b""
 
-        # `export_signatures` (plural) sorts by owner.lower() and rewrites the contract
-        # signature offsets so the resulting blob satisfies GS020-GS023 of `checkSignatures`.
-        inner_blob = SafeSignature.export_signatures(parsed_signatures)
+        # `export_signatures` sorts by owner.lower() and rewrites the contract
+        # signature offsets so the resulting blob satisfies GS020-GS023 of
+        # `checkSignatures`. For EOA-only messages the result is the same
+        # concatenation the old implementation produced.
+        return SafeSignature.export_signatures(parsed_signatures)
+
+    def build_eip1271_signature(self) -> bytes:
+        """
+        Build a single EIP-1271 signature claiming ``self.safe`` as signer.
+
+        The inner multi-owner blob is the one built by ``build_signature``.
+
+        This produces a blob that is directly usable wherever a single
+        ``SafeSignature`` signed by this Safe is expected (e.g. as the
+        ``signature`` body for ``/api/v2/delegates/`` when the delegator is a
+        Safe). The consumer does not need to wrap or rewrite offsets.
+
+        :return: Wrapped ``CONTRACT_SIGNATURE`` bytes (``v=0 | r=safe | s=65 | length | inner``)
+            or ``b""`` if there are no parseable confirmations yet.
+        """
+        message_hash = HexBytes(self.message_hash)
+        inner_blob = self.build_signature()
+        if not inner_blob:
+            return b""
 
         # `safe_hash`/`safe_hash_preimage` are metadata kept on the object for `is_valid()`
         # and do not appear in the exported bytes, so the stored message_hash is enough.
