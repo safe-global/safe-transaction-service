@@ -3,6 +3,7 @@ from logging import getLogger
 
 from django.db import models
 from django.db.models import JSONField
+
 from hexbytes import HexBytes
 from model_utils.models import TimeStampedModel
 from safe_eth.eth.django.models import (
