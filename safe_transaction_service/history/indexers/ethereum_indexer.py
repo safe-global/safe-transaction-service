@@ -405,20 +405,27 @@ class EthereumIndexer(ABC):
                     self.__class__.__name__,
                     self.block_process_limit,
                 )
-            elif delta < 2:
-                self.block_process_limit *= 2
-                logger.info(
-                    "%s: block_process_limit duplicated to %d",
-                    self.__class__.__name__,
-                    self.block_process_limit,
-                )
             elif delta < 5:
-                self.block_process_limit += 20
-                logger.info(
-                    "%s: block_process_limit increased to %d",
-                    self.__class__.__name__,
-                    self.block_process_limit,
-                )
+                if delta < 2:
+                    new_block_process_limit = self.block_process_limit * 2
+                    action = "duplicated"
+                else:
+                    new_block_process_limit = self.block_process_limit + 20
+                    action = "increased"
+                # Clamp before logging, so a limit already at the max is not
+                # increased and logged on every run
+                if self.block_process_limit_max:
+                    new_block_process_limit = min(
+                        new_block_process_limit, self.block_process_limit_max
+                    )
+                if new_block_process_limit > self.block_process_limit:
+                    self.block_process_limit = new_block_process_limit
+                    logger.info(
+                        "%s: block_process_limit %s to %d",
+                        self.__class__.__name__,
+                        action,
+                        self.block_process_limit,
+                    )
 
             if (
                 self.block_process_limit_max
