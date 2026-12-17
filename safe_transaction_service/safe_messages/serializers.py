@@ -244,12 +244,12 @@ class SafeMessageResponseSerializer(serializers.Serializer):
         The blob is assembled so the Safe accepts it with any mix of EOA and
         ``CONTRACT_SIGNATURE`` confirmations: it is the inner part of
         ``preparedSignatureEip1271`` without the wrapper that claims the Safe
-            itself as the signer.
+        itself as the signer.
 
         :param obj: SafeMessage instance
         :return: Serialized queryset
         """
-        signature = HexBytes(obj.build_signature())
+        signature = obj.build_signature()
         return to_0x_hex_str(HexBytes(signature)) if signature else None
 
     def get_prepared_signature_eip1271(self, obj: SafeMessage) -> str | None:
