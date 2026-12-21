@@ -86,6 +86,10 @@ QUEUE_SERVICE_SYNC_TIME_LIMIT_SECONDS = QUEUE_SERVICE_SYNC_INTERVAL_SECONDS - 1
 # How long the sync waits before reading the queue again when it is empty
 QUEUE_EMPTY_WAIT_SECONDS = 0.2
 
+# The readiness probe is checked after a failed request, inside a sync run that
+# should end before the next one starts
+QUEUE_SERVICE_READINESS_TIMEOUT_SECONDS = 1
+
 # Log message for events that cannot be stored, used for a log-based metric
 SKIPPED_EVENT_LOG_MESSAGE = "Queue Service sync skipped event"
 
@@ -112,6 +116,21 @@ class QueueServiceClient(BaseHTTPClient):
             return None
         response.raise_for_status()
         return response.json()
+
+    def is_ready(self) -> bool:
+        """
+        Check the Queue Service readiness probe, which checks its database and broker.
+
+        :return: ``False`` if the Queue Service is not ready or cannot be reached
+        """
+        try:
+            response = self.http_session.get(
+                f"{self.base_url}/health/ready",
+                timeout=QUEUE_SERVICE_READINESS_TIMEOUT_SECONDS,
+            )
+        except requests.RequestException:
+            return False
+        return response.ok
 
     def get_multisig_transaction(self, safe_tx_hash: str) -> dict[str, Any] | None:
         return self._get(f"/api/v1/multisig-transactions/{safe_tx_hash}")
@@ -269,11 +288,13 @@ class QueueServiceSyncService:
         """
         Process one message and acknowledge it.
 
-        On a temporary error of the Queue Service or the database, the message is
-        requeued and the run stops, as many times as needed: a lost event can leave data
-        that no longer exists in the Queue Service, e.g. a deleted transaction. Other
-        unexpected errors requeue the message once, and drop it if it fails again after
-        being redelivered, so a message that always fails cannot block the queue.
+        While the Queue Service or the database is not available, or the Queue Service
+        rate limits the requests, the message is requeued and the run stops, as many
+        times as needed: a lost event can leave data that no longer exists in the Queue
+        Service, e.g. a deleted transaction. Other errors, including a Queue Service
+        error for one event while its readiness probe passes, requeue the message once,
+        and drop it if it fails again after being redelivered, so a message that always
+        fails cannot block the queue.
 
         :param message:
         :return: ``False`` if the sync must stop for this run, ``True`` otherwise
@@ -288,9 +309,18 @@ class QueueServiceSyncService:
             with transaction.atomic():
                 self.event_handlers[payload["type"]](payload)
         except requests.RequestException as exc:
-            if not self._is_queue_service_unavailable(exc):
-                return self._retry_once(message, payload, exc)
-            return self._requeue_and_stop(message, payload, exc)
+            if self._is_queue_service_unavailable(exc):
+                return self._requeue_and_stop(message, payload, exc)
+            return self._retry_once(
+                message,
+                payload,
+                exc,
+                skipped_log_level=(
+                    logging.ERROR
+                    if self._is_queue_service_error(exc)
+                    else logging.WARNING
+                ),
+            )
         except (OperationalError, InterfaceError) as exc:
             return self._requeue_and_stop(message, payload, exc)
         except (
@@ -308,19 +338,38 @@ class QueueServiceSyncService:
         message.ack()
         return True
 
-    @staticmethod
-    def _is_queue_service_unavailable(exc: requests.RequestException) -> bool:
+    def _is_queue_service_unavailable(self, exc: requests.RequestException) -> bool:
         """
         Check if the Queue Service is unavailable.
 
-        :return: ``True`` if the Queue Service cannot be reached, is restarted or
-            overloaded, or the request is rate limited
+        An error of the Queue Service while its readiness probe passes is specific
+        to the event, e.g. a stored message it cannot serialize.
+
+        :return: ``True`` if the Queue Service cannot be reached, rate limits the
+            request, or fails and its readiness probe fails too
         """
-        if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+        if isinstance(exc, requests.ConnectionError) or (
+            exc.response is not None
+            and exc.response.status_code == HTTPStatus.TOO_MANY_REQUESTS
+        ):
             return True
-        return exc.response is not None and (
-            exc.response.status_code == HTTPStatus.TOO_MANY_REQUESTS
-            or exc.response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
+        return (
+            self._is_queue_service_error(exc)
+            and not self.queue_service_client.is_ready()
+        )
+
+    @staticmethod
+    def _is_queue_service_error(exc: requests.RequestException) -> bool:
+        """
+        Check if the Queue Service failed to answer the request.
+
+        :return: ``True`` if the request times out or the Queue Service returns a 5xx
+        """
+        if isinstance(exc, requests.Timeout):
+            return True
+        return (
+            exc.response is not None
+            and exc.response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR
         )
 
     def _requeue_and_stop(
@@ -340,23 +389,34 @@ class QueueServiceSyncService:
         return False
 
     def _retry_once(
-        self, message: Message, payload: dict[str, Any] | str, exc: Exception
+        self,
+        message: Message,
+        payload: dict[str, Any] | str,
+        exc: Exception,
+        skipped_log_level: int = logging.WARNING,
     ) -> bool:
         """
         Requeue the message, or drop it if it was already redelivered.
 
+        :param skipped_log_level: Level of the log when the message is dropped
         :return: ``False`` if the sync must stop for this run, ``True`` otherwise
         """
         if message.delivery_info.get("redelivered"):
-            self._log_skipped_event(payload, repr(exc))
+            self._log_skipped_event(payload, repr(exc), skipped_log_level)
             message.ack()
             return True
         logger.warning("Cannot process event %s, requeueing it", payload, exc_info=exc)
         message.requeue()
         return False
 
-    def _log_skipped_event(self, payload: dict[str, Any] | str, reason: str) -> None:
-        logger.warning(
+    def _log_skipped_event(
+        self,
+        payload: dict[str, Any] | str,
+        reason: str,
+        log_level: int = logging.WARNING,
+    ) -> None:
+        logger.log(
+            log_level,
             SKIPPED_EVENT_LOG_MESSAGE,
             extra={"extra_data": {"event": payload, "reason": reason}},
         )
