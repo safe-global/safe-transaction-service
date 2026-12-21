@@ -657,6 +657,15 @@ class TestMessageViews(SafeTestCaseMixin, APITestCase):
             },
         )
 
+    def test_safe_messages_list_head(self):
+        """HEAD on the Safe messages list returns 200 without body, like GET."""
+        safe_message = SafeMessageFactory(safe=self.deploy_test_safe().address)
+        url = reverse("v1:safe_messages:safe-messages", args=(safe_message.safe,))
+        head_response = self.client.head(url)
+        self.assertEqual(head_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(head_response.content, b"")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)
+
     def test_safe_message_view_v1_1_1(self):
         random_safe_message_hash = (
             "0x8aca9664752dbae36135fd0956c956fc4a370feeac67485b49bcd4b99608ae41"

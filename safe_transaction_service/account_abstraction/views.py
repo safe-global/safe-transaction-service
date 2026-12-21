@@ -52,11 +52,9 @@ class SafeOperationsView(BannedSafeMixin, ListCreateAPIView):
         return context
 
     def get_serializer_class(self):
-        if self.request.method == "GET":
-            return serializers.SafeOperationWithUserOperationResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.SafeOperationSerializer
-        return None
+        return serializers.SafeOperationWithUserOperationResponseSerializer
 
     @extend_schema(tags=["4337"])
     def get(self, request, address, *args, **kwargs):
@@ -111,11 +109,9 @@ class SafeOperationConfirmationsView(ListCreateAPIView):
         return context
 
     def get_serializer_class(self):
-        if self.request.method == "GET":
-            return serializers.SafeOperationConfirmationResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.SafeOperationConfirmationSerializer
-        return None
+        return serializers.SafeOperationConfirmationResponseSerializer
 
     @extend_schema(
         tags=["4337"],

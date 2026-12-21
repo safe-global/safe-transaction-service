@@ -127,11 +127,9 @@ class DelegateListView(ListCreateAPIView):
     queryset = SafeContractDelegate.objects.all()
 
     def get_serializer_class(self):
-        if self.request.method == "GET":
-            return serializers.SafeDelegateResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.DelegateSerializerV2
-        return None
+        return serializers.SafeDelegateResponseSerializer
 
     @extend_schema(
         responses={
@@ -415,12 +413,9 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
         return queryset.distinct("nonce").count()
 
     def get_serializer_class(self):
-        """Proxy returning a serializer class according to the request's verb."""
-        if self.request.method == "GET":
-            return serializers.SafeMultisigTransactionResponseSerializerV2
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.SafeMultisigTransactionSerializer
-        return None
+        return serializers.SafeMultisigTransactionResponseSerializerV2
 
     @extend_schema(
         tags=["transactions"],

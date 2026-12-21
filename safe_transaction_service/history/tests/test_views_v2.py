@@ -520,6 +520,18 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
             self.deploy_test_safe_v1_3_0
         )
 
+    def test_delegates_head(self):
+        """HEAD on the delegates list returns 200 without body, like GET."""
+        safe_contract_delegate = SafeContractDelegateFactory()
+        url = (
+            reverse("v2:history:delegates")
+            + f"?safe={safe_contract_delegate.safe_contract_id}"
+        )
+        head_response = self.client.head(url)
+        self.assertEqual(head_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(head_response.content, b"")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)
+
     def test_delegates_get(self):
         url = reverse("v2:history:delegates")
         response = self.client.get(url, format="json")
@@ -1076,6 +1088,18 @@ class TestViewsV2V150(SafeTestCaseMixin, APITestCase):
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             self.assertEqual(response.data["count"], 2)
             self.assertEqual(response.data["count_unique_nonce"], 1)
+
+    def test_head_multisig_transactions(self):
+        """HEAD on the multisig transactions list returns 200 without body, like GET."""
+        multisig_transaction = MultisigTransactionFactory()
+        url = reverse(
+            "v2:history:multisig-transactions",
+            args=(multisig_transaction.safe,),
+        )
+        head_response = self.client.head(url)
+        self.assertEqual(head_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(head_response.content, b"")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)
 
     def test_get_multisig_transactions_unique_nonce(self):
         """Unique nonce should follow the trusted filter."""

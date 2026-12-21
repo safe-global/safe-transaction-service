@@ -713,6 +713,18 @@ class TestAccountAbstractionViews(SafeTestCaseMixin, APITestCase):
                 ],
             )
 
+    def test_safe_operations_head_view(self):
+        """HEAD on the SafeOperations list returns 200 without body, like GET."""
+        safe_operation = factories.SafeOperationFactory()
+        url = reverse(
+            "v1:account_abstraction:safe-operations",
+            args=(safe_operation.user_operation.sender,),
+        )
+        head_response = self.client.head(url)
+        self.assertEqual(head_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(head_response.content, b"")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)
+
     def test_safe_operation_confirmations_get_view(self):
         endpoint = "v1:account_abstraction:safe-operation-confirmations"
         random_hash = HexBytes(fast_keccak(b""))
@@ -775,6 +787,18 @@ class TestAccountAbstractionViews(SafeTestCaseMixin, APITestCase):
             ],
         }
         self.assertDictEqual(response.data, expected)
+
+    def test_safe_operation_confirmations_head_view(self):
+        """HEAD on the confirmations list of a SafeOperation returns 200 without body, like GET."""
+        safe_operation_confirmation = factories.SafeOperationConfirmationFactory()
+        url = reverse(
+            "v1:account_abstraction:safe-operation-confirmations",
+            args=(safe_operation_confirmation.safe_operation_id,),
+        )
+        head_response = self.client.head(url)
+        self.assertEqual(head_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(head_response.content, b"")
+        self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)
 
     @mock.patch.object(
         SafeOperationConfirmationSerializer,
