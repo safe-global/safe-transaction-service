@@ -3,7 +3,7 @@ name = "safe-transaction-service"
 dynamic = ["version"]
 requires-python = ">=3.14"
 dependencies = [
-    "boto3>=1.44.21",
+    "boto3>=1.44.23",
     "cachetools==7.3.2",
     "celery[librabbitmq]==5.6.3",
     "django>=5.2.20,<5.3",
@@ -35,8 +35,8 @@ dependencies = [
     "safe-eth-py[django]==8.2.0",
     "web3==8.0.0",
     "cachecontrol==0.15.0",
-    "google-auth==2.63.4",
-    "ddtrace==4.17.2",
+    "google-auth==2.63.5",
+    "ddtrace==4.17.3",
 ]
 
 [dependency-groups]
