@@ -28,6 +28,7 @@ from ..models import MultisigConfirmation, MultisigTransaction, SafeContractDele
 from ..services import queue_service_sync_service
 from ..services.queue_service_sync_service import (
     QUEUE_SERVICE_APP_ID,
+    SKIPPED_EVENT_LOG_MESSAGE,
     QueueServiceClient,
     QueueServiceSyncService,
 )
@@ -129,6 +130,17 @@ def build_message_data(
     }
 
 
+def build_message_event(
+    message_hash: str, safe: str, event_type: str = "MESSAGE_CREATED"
+) -> dict[str, Any]:
+    return {
+        "chainId": CHAIN_ID,
+        "type": event_type,
+        "address": safe,
+        "messageHash": message_hash,
+    }
+
+
 def build_delegate_event(
     event_type: str = "NEW_DELEGATE",
     address: str | None = None,
@@ -157,6 +169,9 @@ def build_http_error(status_code: int) -> requests.HTTPError:
 class TestQueueServiceSyncService(TestCase):
     def setUp(self):
         self.queue_service_client = MagicMock(spec=QueueServiceClient)
+        # Errors of the Queue Service are treated as an outage unless a test says
+        # it is ready
+        self.queue_service_client.is_ready.return_value = False
         self.set_queue_service_delegates()
         self.connection = Connection(settings.EVENTS_QUEUE_URL)
         self.sync_service = QueueServiceSyncService(
@@ -526,12 +541,7 @@ class TestQueueServiceSyncService(TestCase):
     def test_sync_message(self):
         message_data = build_message_data()
         self.queue_service_client.get_message.return_value = message_data
-        event = {
-            "chainId": CHAIN_ID,
-            "type": "MESSAGE_CREATED",
-            "address": message_data["safe"],
-            "messageHash": message_data["messageHash"],
-        }
+        event = build_message_event(message_data["messageHash"], message_data["safe"])
         self.publish(event)
         self.publish(event | {"type": "MESSAGE_CONFIRMATION"})
         self.assertEqual(self.sync_without_events(), 2)
@@ -768,6 +778,7 @@ class TestQueueServiceSyncService(TestCase):
         self.assertEqual(
             self.queue_service_client.get_multisig_transaction.call_count, 2
         )
+        self.queue_service_client.is_ready.assert_not_called()
 
         # Once the Queue Service is back, the event is processed
         self.queue_service_client.get_multisig_transaction.side_effect = None
@@ -776,13 +787,16 @@ class TestQueueServiceSyncService(TestCase):
         self.assertTrue(MultisigTransaction.objects.exists())
 
     def test_sync_queue_service_unavailable(self):
-        # Restarted, overloaded or rate limited
-        for status_code in (429, 500, 503):
-            with self.subTest(status_code=status_code):
+        # Restarted, overloaded or rate limited, while the readiness probe fails
+        for error in (
+            build_http_error(429),
+            build_http_error(500),
+            build_http_error(503),
+            requests.ReadTimeout("Read timed out"),
+        ):
+            with self.subTest(error=error):
                 tx_data = build_multisig_transaction_data()
-                self.queue_service_client.get_multisig_transaction.side_effect = (
-                    build_http_error(status_code)
-                )
+                self.queue_service_client.get_multisig_transaction.side_effect = error
                 self.publish(
                     build_multisig_transaction_event(
                         tx_data["safeTxHash"], tx_data["safe"]
@@ -802,6 +816,81 @@ class TestQueueServiceSyncService(TestCase):
                         safe_tx_hash=tx_data["safeTxHash"]
                     ).exists()
                 )
+
+    def test_sync_queue_service_rate_limited(self):
+        """A 429 keeps the event even when the Queue Service is ready."""
+        self.queue_service_client.is_ready.return_value = True
+        tx_data = build_multisig_transaction_data()
+        self.queue_service_client.get_multisig_transaction.side_effect = (
+            build_http_error(429)
+        )
+        self.publish(
+            build_multisig_transaction_event(tx_data["safeTxHash"], tx_data["safe"])
+        )
+
+        self.assertEqual(self.sync_without_events(), 0)
+        self.assertEqual(self.sync_without_events(), 0)
+        self.queue_service_client.is_ready.assert_not_called()
+
+        self.queue_service_client.get_multisig_transaction.side_effect = None
+        self.queue_service_client.get_multisig_transaction.return_value = tx_data
+        self.assertEqual(self.sync_without_events(), 1)
+        self.assertTrue(MultisigTransaction.objects.exists())
+
+    def assert_failed_event_dropped(
+        self,
+        failed_event: dict[str, Any],
+        failed_request_mock: MagicMock,
+        next_event: dict[str, Any],
+        next_model: type[MultisigTransaction | SafeMessage],
+    ):
+        """Check an event that always fails is retried once, then dropped, and does not block the next event."""
+        self.queue_service_client.is_ready.return_value = True
+        self.publish(failed_event)
+        self.publish(next_event)
+
+        # Requeued once, as the error can be temporary
+        self.assertEqual(self.sync_without_events(), 0)
+        self.assertFalse(next_model.objects.exists())
+
+        # Redelivered, it is dropped and the next event is processed
+        with self.assertLogs(LOGGER_NAME, level="ERROR") as logs:
+            self.assertEqual(self.sync_without_events(), 2)
+        self.assertEqual(logs.records[0].getMessage(), SKIPPED_EVENT_LOG_MESSAGE)
+        self.assertEqual(logs.records[0].extra_data["event"], failed_event)
+        self.assertTrue(next_model.objects.exists())
+        self.assertEqual(failed_request_mock.call_count, 2)
+        self.assertEqual(self.sync_without_events(), 0)
+
+    def test_sync_message_queue_service_error(self):
+        """A message the ready Queue Service always answers with a 500 is dropped."""
+        message_data = build_message_data()
+        self.queue_service_client.get_message.side_effect = build_http_error(500)
+        tx_data = build_multisig_transaction_data()
+        self.queue_service_client.get_multisig_transaction.return_value = tx_data
+
+        self.assert_failed_event_dropped(
+            build_message_event(message_data["messageHash"], message_data["safe"]),
+            self.queue_service_client.get_message,
+            build_multisig_transaction_event(tx_data["safeTxHash"], tx_data["safe"]),
+            MultisigTransaction,
+        )
+
+    def test_sync_multisig_transaction_queue_service_error(self):
+        """A transaction the ready Queue Service always times out for is dropped."""
+        tx_data = build_multisig_transaction_data()
+        self.queue_service_client.get_multisig_transaction.side_effect = (
+            requests.ReadTimeout("Read timed out")
+        )
+        message_data = build_message_data()
+        self.queue_service_client.get_message.return_value = message_data
+
+        self.assert_failed_event_dropped(
+            build_multisig_transaction_event(tx_data["safeTxHash"], tx_data["safe"]),
+            self.queue_service_client.get_multisig_transaction,
+            build_message_event(message_data["messageHash"], message_data["safe"]),
+            SafeMessage,
+        )
 
     def test_sync_database_unavailable(self):
         for error in (
@@ -1046,6 +1135,23 @@ class TestQueueServiceClient(TestCase):
             get_mock.return_value.raise_for_status.side_effect = requests.HTTPError()
             with self.assertRaises(requests.HTTPError):
                 client.get_message(safe_tx_hash)
+
+    def test_is_ready(self):
+        """The readiness probe of the Queue Service decides, and a failed request is not ready."""
+        client = QueueServiceClient("http://queue-service/")
+        with mock.patch.object(client.http_session, "get") as get_mock:
+            get_mock.return_value = requests.Response()
+            get_mock.return_value.status_code = 200
+            self.assertTrue(client.is_ready())
+            get_mock.assert_called_once_with(
+                "http://queue-service/health/ready", timeout=1
+            )
+
+            get_mock.return_value.status_code = 503
+            self.assertFalse(client.is_ready())
+
+            get_mock.side_effect = requests.ConnectionError()
+            self.assertFalse(client.is_ready())
 
     def test_get_delegates(self):
         client = QueueServiceClient("http://queue-service")
