@@ -787,13 +787,16 @@ class TestQueueServiceSyncService(TestCase):
         self.assertTrue(MultisigTransaction.objects.exists())
 
     def test_sync_queue_service_unavailable(self):
-        # Restarted, overloaded or rate limited
-        for status_code in (429, 500, 503):
-            with self.subTest(status_code=status_code):
+        # Restarted, overloaded or rate limited, while the readiness probe fails
+        for error in (
+            build_http_error(429),
+            build_http_error(500),
+            build_http_error(503),
+            requests.ReadTimeout("Read timed out"),
+        ):
+            with self.subTest(error=error):
                 tx_data = build_multisig_transaction_data()
-                self.queue_service_client.get_multisig_transaction.side_effect = (
-                    build_http_error(status_code)
-                )
+                self.queue_service_client.get_multisig_transaction.side_effect = error
                 self.publish(
                     build_multisig_transaction_event(
                         tx_data["safeTxHash"], tx_data["safe"]
