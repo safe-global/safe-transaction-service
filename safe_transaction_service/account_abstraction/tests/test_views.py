@@ -888,6 +888,28 @@ class TestAccountAbstractionViews(SafeTestCaseMixin, APITestCase):
         )
         self.assertEqual(models.SafeOperationConfirmation.objects.all().count(), 2)
 
+    def test_safe_operation_confirmations_malformed_safe_operation_hash(self):
+        """Malformed SafeOperation hashes return 404 on GET and 400 on POST, never 500."""
+        endpoint = "v1:account_abstraction:safe-operation-confirmations"
+        safe_operation_hash_31_bytes = "0x" + "ab" * 31
+        malformed_safe_operation_hashes = [
+            safe_operation_hash_31_bytes,
+            "0xnothex",
+            "enxebre",
+        ]
+        for malformed_safe_operation_hash in malformed_safe_operation_hashes:
+            url = reverse(endpoint, args=(malformed_safe_operation_hash,))
+            with self.subTest(
+                malformed_safe_operation_hash=malformed_safe_operation_hash
+            ):
+                response = self.client.get(url, format="json")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+                response = self.client.post(
+                    url, format="json", data={"signature": "0x" + "12" * 65}
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_user_operation_view(self):
         random_user_operation_hash = (
             "0x8aca9664752dbae36135fd0956c956fc4a370feeac67485b49bcd4b99608ae41"

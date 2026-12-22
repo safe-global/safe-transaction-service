@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
-from django.shortcuts import get_object_or_404
-
 import django_filters
 from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from djangorestframework_camel_case.render import CamelCaseJSONRenderer
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.filters import OrderingFilter
-from rest_framework.generics import CreateAPIView, ListCreateAPIView, RetrieveAPIView
+from rest_framework.generics import (
+    CreateAPIView,
+    ListCreateAPIView,
+    RetrieveAPIView,
+    get_object_or_404,
+)
 from rest_framework.response import Response
 from safe_eth.eth.utils import fast_is_checksum_address
 

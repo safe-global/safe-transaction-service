@@ -8,6 +8,9 @@ from rest_framework.response import Response
 from safe_eth.eth.utils import fast_is_checksum_address
 
 from safe_transaction_service.utils.views.mixins import BannedSafeMixin
+from safe_transaction_service.utils.views.path_params import (
+    raise_404_if_invalid_keccak256_hash,
+)
 
 from . import filters, pagination, serializers
 from .models import SafeOperation, SafeOperationConfirmation, UserOperation
@@ -101,8 +104,10 @@ class SafeOperationConfirmationsView(ListCreateAPIView):
         if getattr(self, "swagger_fake_view", False):
             return SafeOperationConfirmation.objects.none()
 
+        safe_operation_hash = self.kwargs["safe_operation_hash"]
+        raise_404_if_invalid_keccak256_hash(safe_operation_hash)
         return SafeOperationConfirmation.objects.filter(
-            safe_operation__hash=self.kwargs["safe_operation_hash"]
+            safe_operation__hash=safe_operation_hash
         )
 
     def get_serializer_context(self):
@@ -122,6 +127,7 @@ class SafeOperationConfirmationsView(ListCreateAPIView):
         responses={
             200: serializers.SafeOperationConfirmationResponseSerializer,
             400: OpenApiResponse(description="Invalid data"),
+            404: OpenApiResponse(description="Malformed SafeOperation hash"),
         },
     )
     def get(self, request, *args, **kwargs):

@@ -946,6 +946,24 @@ class TestViewsV150(SafeTestCaseMixin, APITestCase):
         multisig_transaction.refresh_from_db()
         self.assertTrue(multisig_transaction.trusted)
 
+    def test_multisig_confirmations_malformed_safe_tx_hash(self):
+        """Malformed Safe tx hashes return 404 on GET and keep the 400 on POST, never 500."""
+        safe_tx_hash_31_bytes = "0x" + "ab" * 31
+        malformed_safe_tx_hashes = [safe_tx_hash_31_bytes, "0xnothex", "enxebre"]
+        for malformed_safe_tx_hash in malformed_safe_tx_hashes:
+            url = reverse(
+                "v1:history:multisig-transaction-confirmations",
+                args=(malformed_safe_tx_hash,),
+            )
+            with self.subTest(malformed_safe_tx_hash=malformed_safe_tx_hash):
+                response = self.client.get(url, format="json")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+                response = self.client.post(
+                    url, format="json", data={"signature": "0x" + "12" * 65}
+                )
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_post_multisig_confirmation_banned(self):
         owner_account_1 = Account.create()
         owner_account_2 = Account.create()

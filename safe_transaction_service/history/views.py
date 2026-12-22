@@ -39,6 +39,9 @@ from safe_transaction_service import __version__
 from safe_transaction_service.utils.ethereum import get_chain_id
 from safe_transaction_service.utils.utils import parse_boolean_query_param
 from safe_transaction_service.utils.views.mixins import BannedSafeMixin
+from safe_transaction_service.utils.views.path_params import (
+    raise_404_if_invalid_keccak256_hash,
+)
 
 from ..loggers.custom_logger import http_request_log
 from . import filters, pagination, serializers
@@ -507,9 +510,9 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
     pagination_class = pagination.DefaultPagination
 
     def get_queryset(self):
-        return MultisigConfirmation.objects.filter(
-            multisig_transaction_id=self.kwargs["safe_tx_hash"]
-        )
+        safe_tx_hash = self.kwargs["safe_tx_hash"]
+        raise_404_if_invalid_keccak256_hash(safe_tx_hash)
+        return MultisigConfirmation.objects.filter(multisig_transaction_id=safe_tx_hash)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -528,6 +531,7 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
         responses={
             200: serializers.SafeMultisigConfirmationResponseSerializer,
             400: OpenApiResponse(description="Invalid data"),
+            404: OpenApiResponse(description="Malformed Safe transaction hash"),
         },
     )
     def get(self, request, *args, **kwargs):

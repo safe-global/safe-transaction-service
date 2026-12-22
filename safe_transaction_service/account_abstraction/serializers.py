@@ -340,7 +340,9 @@ class SafeOperationConfirmationSerializer(
     def validate(self, attrs):
         attrs = super().validate(attrs)
         safe_operation_hash_hex = self.context["safe_operation_hash"]
-        safe_operation_hash = HexBytes(safe_operation_hash_hex)
+        safe_operation_hash = eth_serializers.Sha3HashField().run_validation(
+            safe_operation_hash_hex
+        )
 
         try:
             user_operation_model: UserOperationModel = (
