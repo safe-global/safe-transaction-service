@@ -517,11 +517,9 @@ class SafeMultisigConfirmationsView(ListCreateAPIView):
         return context
 
     def get_serializer_class(self):
-        if self.request.method == "GET":
-            return serializers.SafeMultisigConfirmationResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.SafeMultisigConfirmationSerializer
-        return None
+        return serializers.SafeMultisigConfirmationResponseSerializer
 
     @extend_schema(
         tags=["transactions"],
@@ -675,12 +673,9 @@ class SafeMultisigTransactionListView(BannedSafeMixin, ListAPIView):
         return queryset.values("nonce").distinct().count()
 
     def get_serializer_class(self):
-        """Proxy returning a serializer class according to the request's verb."""
-        if self.request.method == "GET":
-            return serializers.SafeMultisigTransactionResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.SafeMultisigTransactionSerializer
-        return None
+        return serializers.SafeMultisigTransactionResponseSerializer
 
     @extend_schema(
         deprecated=True,
@@ -1361,11 +1356,9 @@ class DelegateListView(ListCreateAPIView):
     queryset = SafeContractDelegate.objects.all()
 
     def get_serializer_class(self):
-        if self.request.method == "GET":
-            return serializers.SafeDelegateResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.DelegateSerializer
-        return None
+        return serializers.SafeDelegateResponseSerializer
 
     @extend_schema(
         deprecated=True, responses={400: OpenApiResponse(description="Invalid data")}

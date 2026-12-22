@@ -87,11 +87,9 @@ class SafeMessagesView(BannedSafeMixin, ListCreateAPIView):
         return context
 
     def get_serializer_class(self):
-        if self.request.method == "GET":
-            return serializers.SafeMessageResponseSerializer
-        elif self.request.method == "POST":
+        if self.request.method == "POST":
             return serializers.SafeMessageSerializer
-        return None
+        return serializers.SafeMessageResponseSerializer
 
     @extend_schema(
         tags=["messages"],
