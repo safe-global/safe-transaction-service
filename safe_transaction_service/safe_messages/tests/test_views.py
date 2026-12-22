@@ -20,6 +20,7 @@ from safe_eth.safe.safe_signature import SafeSignatureContract, SafeSignatureEOA
 from safe_eth.safe.signatures import signature_to_bytes
 from safe_eth.safe.tests.safe_test_case import SafeTestCaseMixin
 from safe_eth.util.util import to_0x_hex_str
+from web3.exceptions import Web3RPCError
 
 from safe_transaction_service.history.helpers import DelegateSignatureHelperV2
 from safe_transaction_service.history.models import SafeContractDelegate
@@ -366,6 +367,63 @@ class TestMessageViews(SafeTestCaseMixin, APITestCase):
         return self._test_safe_messages_create_using_1271_signature_view(
             self.deploy_test_safe_v1_5_0
         )
+
+    def test_safe_messages_create_view_not_a_safe(self):
+        """Creating a message for an address without domainSeparator returns 400, not 500."""
+        not_a_safe_address = Account.create().address
+        data = {"message": "Text to sign message", "signature": "0x" + "12" * 65}
+        response = self.client.post(
+            reverse("v1:safe_messages:safe-messages", args=(not_a_safe_address,)),
+            format="json",
+            data=data,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data,
+            {
+                "non_field_errors": [
+                    ErrorDetail(
+                        string=f"{not_a_safe_address} is not a Safe or its version does not support messages",
+                        code="invalid",
+                    )
+                ]
+            },
+        )
+        self.assertEqual(SafeMessage.objects.count(), 0)
+
+    def test_safe_messages_create_view_domain_separator_node_error(self):
+        """A node error while getting the domainSeparator of a real Safe returns 503, not 400."""
+        safe_address = self.deploy_test_safe().address
+        data = {"message": "Text to sign message", "signature": "0x" + "12" * 65}
+        url = reverse("v1:safe_messages:safe-messages", args=(safe_address,))
+        # safe-eth-py returns None from the cached property when the node call fails
+        with mock.patch(
+            "safe_eth.safe.safe.Safe.domain_separator",
+            new_callable=mock.PropertyMock,
+            return_value=None,
+        ):
+            # The retry on a real Safe works, so the failure was transient
+            response = self.client.post(url, format="json", data=data)
+            self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
+            # The retry fails on the node too
+            with mock.patch(
+                "safe_eth.safe.safe.Safe.retrieve_domain_separator",
+                side_effect=Web3RPCError("header not found"),
+            ):
+                response = self.client.post(url, format="json", data=data)
+            self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(SafeMessage.objects.count(), 0)
+
+    def test_safe_message_add_signature_view_malformed_message_hash(self):
+        """A malformed message hash returns 404, not 500."""
+        message_hash_31_bytes = "0x" + "ab" * 31
+        response = self.client.post(
+            reverse("v1:safe_messages:signatures", args=(message_hash_31_bytes,)),
+            format="json",
+            data={"signature": "0x" + "12" * 65},
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     @mock.patch(
         "safe_transaction_service.safe_messages.serializers.get_safe_owners",

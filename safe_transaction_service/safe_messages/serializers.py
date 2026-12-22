@@ -21,7 +21,11 @@ from safe_transaction_service.utils.serializers import (
 )
 
 from .models import SIGNATURE_LENGTH, SafeMessage, SafeMessageConfirmation
-from .utils import get_message_encoded, get_safe_message_hash_and_preimage_for_message
+from .utils import (
+    SafeDomainSeparatorNotAvailable,
+    get_message_encoded,
+    get_safe_message_hash_and_preimage_for_message,
+)
 
 
 # Request serializers
@@ -120,9 +124,16 @@ class SafeMessageSerializer(SafeMessageSignatureParserMixin, serializers.Seriali
         # Encode EIP-191 or EIP-712 original message as bytes
         # Use fast_keccak to maintain compatibility with the old version
         message_hash = fast_keccak(get_message_encoded(message))
-        safe_message_hash, safe_message_preimage = (
-            get_safe_message_hash_and_preimage_for_message(safe_address, message_hash)
-        )
+        try:
+            safe_message_hash, safe_message_preimage = (
+                get_safe_message_hash_and_preimage_for_message(
+                    safe_address, message_hash
+                )
+            )
+        except SafeDomainSeparatorNotAvailable as exc:
+            raise ValidationError(
+                f"{safe_address} is not a Safe or its version does not support messages"
+            ) from exc
         attrs["message_hash"] = safe_message_hash
 
         if SafeMessage.objects.filter(message_hash=safe_message_hash).exists():
