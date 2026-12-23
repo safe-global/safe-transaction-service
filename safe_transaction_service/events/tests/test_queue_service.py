@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: FSL-1.1-MIT
 import json
+import time
 from unittest import mock
+from uuid import uuid4
 
 from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -21,11 +23,13 @@ from ..services.queue_service import (
 )
 
 OTHER_SAFE_REQ_ID = "fedcba9876543210fedcba9876543210"
+MESSAGE_TIMEOUT_SECONDS = 5
 
 
 class TestQueueService(TestCase):
     def setUp(self):
         self.conn = Connection(settings.EVENTS_QUEUE_URL)
+        self.addCleanup(self.conn.close)
         exchange = Exchange(
             settings.EVENTS_QUEUE_TOPIC_EXCHANGE_NAME, type="topic", durable=True
         )
@@ -33,20 +37,45 @@ class TestQueueService(TestCase):
         # (transient_nonexcl_queues). Exclusive queues are still allowed, are
         # auto-deleted when the connection closes, and still receive messages
         # routed from the topic exchange by the broker.
+        # Unique name: RabbitMQ can keep an exclusive queue locked for some time
+        # after its connection is closed.
         self.test_queue = Queue(
-            "test_queue", exchange=exchange, routing_key="#", exclusive=True
+            f"test_queue_{uuid4().hex}",
+            exchange=exchange,
+            routing_key="#",
+            exclusive=True,
         )
         with self.conn.channel() as channel:
-            bound = self.test_queue(channel)
-            bound.declare()
-            bound.purge()
+            self.test_queue(channel).declare()
 
-    def tearDown(self):
-        self.conn.close()
+    def _make_queue_service(self) -> QueueService:
+        """
+        Build a queue service that is closed at the end of the test.
+
+        The broker confirms the close after it routes the published events, so
+        they cannot reach the queue of the next test.
+        """
+        queue_service = QueueService()
+        self.addCleanup(queue_service.close)
+        return queue_service
 
     def _get_raw_message(self):
+        """
+        Get the next message of the test queue.
+
+        Events are published on another connection without publisher confirms, so
+        a message can reach the queue after ``send_event`` returns.
+
+        :return: Message, ``None`` if there is none after ``MESSAGE_TIMEOUT_SECONDS``
+        """
+        deadline = time.monotonic() + MESSAGE_TIMEOUT_SECONDS
         with self.conn.channel() as channel:
-            return self.test_queue(channel).get(no_ack=True)
+            bound_queue = self.test_queue(channel)
+            while not (message := bound_queue.get(no_ack=True)):
+                if time.monotonic() >= deadline:
+                    return None
+                time.sleep(0.01)
+            return message
 
     def _get_message(self):
         if msg := self._get_raw_message():
@@ -55,16 +84,14 @@ class TestQueueService(TestCase):
 
     def test_send_event_to_queue(self):
         payload = {"event": "test_event", "type": "event type"}
-        queue_service = QueueService()
-        self.assertIsNone(self._get_message())
+        queue_service = self._make_queue_service()
         queue_service.send_event(payload)
         self.assertEqual(self._get_message(), payload)
 
     def test_send_event_sets_app_id(self):
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.send_event({"event": "test_event", "type": "event type"})
-        with self.conn.channel() as channel:
-            msg = self.test_queue(channel).get(no_ack=True)
+        msg = self._get_raw_message()
         self.assertIsNotNone(msg)
         self.assertEqual(EVENTS_APP_ID, "safe-transaction-service")
         self.assertEqual(msg.properties["app_id"], EVENTS_APP_ID)
@@ -73,7 +100,7 @@ class TestQueueService(TestCase):
         """A buffered event is published with its creation time, not the flush time."""
         buffered_at_seconds = 1_767_268_800
         flushed_at_seconds = buffered_at_seconds + 300
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.clear_unsent_events()
         with (
             mock.patch.object(
@@ -95,7 +122,7 @@ class TestQueueService(TestCase):
         self.assertEqual(buffered.properties["timestamp"], buffered_at_seconds)
 
     def test_send_unsent_messages(self):
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         messages_to_send = 10
         queue_service.clear_unsent_events()
 
@@ -118,7 +145,7 @@ class TestQueueService(TestCase):
             self.assertEqual(self._get_message(), {"message": f"not sent {i}"})
 
     def test_publish_failure_buffers_event(self):
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         payload = {"message": "publish failure test"}
 
         with mock.patch.object(QueueService, "_try_publish", return_value=False):
@@ -135,19 +162,20 @@ class TestQueueService(TestCase):
         payloads = [
             {"event": f"test_event {i}", "type": "event type"} for i in range(3)
         ]
-        queue_service = QueueService()
-        self.assertIsNone(self._get_message())
+        queue_service = self._make_queue_service()
         self.assertEqual(queue_service.send_events(payloads), 3)
         for payload in payloads:
             self.assertEqual(self._get_message(), payload)
 
     def test_send_events_empty_list(self):
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         self.assertEqual(queue_service.send_events([]), 0)
-        self.assertIsNone(self._get_message())
+        # The next event is the first one in the queue, so nothing was published
+        queue_service.send_event({"message": "next"})
+        self.assertEqual(self._get_message(), {"message": "next"})
 
     def test_send_events_buffers_remaining_on_failure(self):
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.clear_unsent_events()
         payloads = [{"message": f"event {i}"} for i in range(3)]
 
@@ -168,7 +196,7 @@ class TestQueueService(TestCase):
         # `acquire(block=False)` raises `LimitExceeded` (not `OperationalError`)
         # when the producer pool is exhausted; events must be buffered, not
         # raise and get lost
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.clear_unsent_events()
 
         with mock.patch.object(
@@ -184,7 +212,7 @@ class TestQueueService(TestCase):
 
     def test_send_events_skips_unserializable_payload(self):
         # One bad payload must not prevent its siblings from being published
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         good_payload = {"message": "good"}
 
         with self.assertLogs(level="ERROR"):
@@ -196,7 +224,7 @@ class TestQueueService(TestCase):
 
     def test_send_events_on_commit(self):
         payloads = [{"message": "sent on commit"}]
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         with mock.patch.object(QueueService, "send_events") as send_events_mock:
             with self.captureOnCommitCallbacks(execute=True) as callbacks:
                 queue_service.send_events_on_commit(payloads)
@@ -207,14 +235,14 @@ class TestQueueService(TestCase):
 
     def test_send_events_on_commit_empty_list(self):
         # No callback is registered when there is nothing to send
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         with self.captureOnCommitCallbacks() as callbacks:
             queue_service.send_events_on_commit([])
         self.assertEqual(callbacks, [])
 
     def test_send_events_sets_safe_req_id(self):
         """Events published during a request carry its id as an AMQP header."""
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         self.enterContext(safe_req_id_context(SAFE_REQ_ID))
         payloads = [{"message": f"event {i}"} for i in range(2)]
         self.assertEqual(queue_service.send_events(payloads), 2)
@@ -226,13 +254,13 @@ class TestQueueService(TestCase):
 
     def test_send_events_without_safe_req_id(self):
         """Events published outside a request (Celery tasks, indexers) have no header."""
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.send_events([{"message": "no request"}])
         self.assertNotIn(SAFE_REQ_ID_HEADER, self._get_raw_message().headers)
 
     def test_buffered_event_keeps_its_safe_req_id(self):
         """A buffered event keeps its own id when flushed during another request."""
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.clear_unsent_events()
         with (
             safe_req_id_context(SAFE_REQ_ID),
@@ -250,11 +278,6 @@ class TestQueueService(TestCase):
         buffered = self._get_raw_message()
         self.assertEqual(json.loads(buffered.body), {"message": "buffered"})
         self.assertEqual(buffered.headers[SAFE_REQ_ID_HEADER], SAFE_REQ_ID)
-
-    def _make_queue_service(self) -> QueueService:
-        queue_service = QueueService()
-        self.addCleanup(queue_service.close)
-        return queue_service
 
     def test_init_does_not_open_connections(self):
         self.assertEqual(self._make_queue_service()._open_connections(), [])
@@ -367,7 +390,7 @@ class TestQueueService(TestCase):
         self.assertTrue(connection_name.startswith(f"{EVENTS_APP_ID}@"))
 
     def test_close(self):
-        queue_service = QueueService()
+        queue_service = self._make_queue_service()
         queue_service.send_event({"message": "sent"})
         with mock.patch.object(QueueService, "_try_publish", return_value=False):
             queue_service.send_event({"message": "buffered"})
