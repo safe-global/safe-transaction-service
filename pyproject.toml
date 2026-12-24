@@ -25,7 +25,7 @@ dependencies = [
     "docutils==0.23.1",
     "drf-spectacular==0.30.0",
     "flower==2.2.0",
-    "gunicorn[gevent]==26.2.0",
+    "gunicorn[gevent]==27.0.1",
     "orjson==3.13.0",
     "packaging>=26.4",
     "pillow==13.0.0",
