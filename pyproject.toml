@@ -3,8 +3,8 @@ name = "safe-transaction-service"
 dynamic = ["version"]
 requires-python = ">=3.14"
 dependencies = [
-    "boto3>=1.44.23",
-    "cachetools==8.0.2",
+    "boto3>=1.45.5",
+    "cachetools==8.0.5",
     "celery[librabbitmq]==5.6.3",
     "django>=5.2.20,<5.3",
     "django-cache-memoize==0.2.1",
@@ -22,7 +22,7 @@ dependencies = [
     "django-timezone-field==7.2.2",
     "djangorestframework==3.18.3",
     "djangorestframework-camel-case==1.4.2",
-    "docutils==0.23.1",
+    "docutils==0.23.2",
     "drf-spectacular==0.30.0",
     "flower==2.2.0",
     "gunicorn[gevent]==26.2.0",
@@ -30,13 +30,13 @@ dependencies = [
     "packaging>=26.4",
     "pillow==13.0.0",
     "psycopg[binary,pool]==3.3.10",
-    "redis[hiredis]==8.2.0",
+    "redis[hiredis]==8.2.1",
     "requests==2.34.2",
     "safe-eth-py[django]==8.2.0",
     "web3==8.0.0",
     "cachecontrol==0.15.0",
-    "google-auth==2.63.5",
-    "ddtrace==4.17.3",
+    "google-auth==2.63.7",
+    "ddtrace==4.18.0",
 ]
 
 [dependency-groups]
