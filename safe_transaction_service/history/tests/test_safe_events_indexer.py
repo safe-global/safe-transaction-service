@@ -818,6 +818,36 @@ class SafeEventsIndexerBaseAbstractTestBase(SafeTestCaseMixin, TestCase, ABC):
             pass
         self.assertEqual(self.safe_events_indexer.block_process_limit, 5)
 
+    def test_auto_adjust_block_limit_at_max_does_not_log(self):
+        logger_name = "safe_transaction_service.history.indexers.ethereum_indexer"
+        self.safe_events_indexer.block_process_limit = 3
+        self.safe_events_indexer.block_process_limit_max = 5
+
+        # Doubling 3 goes over the max, so it is capped and logged once
+        with self.assertLogs(logger_name, level="INFO") as cm:
+            with self.safe_events_indexer.auto_adjust_block_limit(100, 102):
+                pass
+        self.assertEqual(self.safe_events_indexer.block_process_limit, 5)
+        self.assertEqual(len(cm.records), 1)
+        self.assertIn("to 5", cm.output[0])
+
+        # Already at the max: nothing changes and nothing is logged
+        for _ in range(3):
+            with self.assertNoLogs(logger_name, level="INFO"):
+                with self.safe_events_indexer.auto_adjust_block_limit(100, 104):
+                    pass
+            self.assertEqual(self.safe_events_indexer.block_process_limit, 5)
+
+        # Same for the `+20` increase branch
+        with mock.patch(
+            "safe_transaction_service.history.indexers.ethereum_indexer.time.monotonic",
+            side_effect=[0, 3],
+        ):
+            with self.assertNoLogs(logger_name, level="INFO"):
+                with self.safe_events_indexer.auto_adjust_block_limit(100, 104):
+                    pass
+        self.assertEqual(self.safe_events_indexer.block_process_limit, 5)
+
     def test_get_safe_creation_events(self):
         decoded_elements = self.safe_events_indexer.decode_elements(safe_events_mock)
         self.assertEqual(len(decoded_elements), 28)
