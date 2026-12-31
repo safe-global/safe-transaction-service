@@ -227,3 +227,135 @@ class TestSafeMessage(SafeTestCaseMixin, TestCase):
         self.assertEqual(
             bytes(contract_sig_in_inner.contract_signature), bytes(nested_eoa_sig)
         )
+
+    def test_build_signature_with_two_contract_signatures(self):
+        """
+        Regression test for #3154: two contract signature confirmations.
+
+        The old `build_signature` joined the stored entries one after the
+        other, so the second static part landed after the first entry's data
+        and the Safe rejected the blob with GS021. The assembled blob must
+        keep every static part first and point each contract signature offset
+        past all of them.
+        """
+        nested_eoa_1 = Account.create()
+        nested_eoa_2 = Account.create()
+        safe_owner_1 = self.deploy_test_safe(owners=[nested_eoa_1.address])
+        safe_owner_2 = self.deploy_test_safe(owners=[nested_eoa_2.address])
+        safe = self.deploy_test_safe(
+            owners=[safe_owner_1.address, safe_owner_2.address], threshold=2
+        )
+        safe_message = SafeMessageFactory(safe=safe.address)
+        message_hash = HexBytes(safe_message.message_hash)
+
+        nested_sigs = {}
+        for safe_owner, nested_eoa in [
+            (safe_owner_1, nested_eoa_1),
+            (safe_owner_2, nested_eoa_2),
+        ]:
+            # Same synthetic CONTRACT_SIGNATURE construction as
+            # test_build_eip1271_signature_with_contract_signature: this test
+            # verifies assembly, not on-chain EIP-1271 validation.
+            safe_owner_message_hash, _ = safe_owner.get_message_hash_and_preimage(
+                message_hash
+            )
+            nested_eoa_sig = nested_eoa.unsafe_sign_hash(safe_owner_message_hash)[
+                "signature"
+            ]
+            nested_sigs[safe_owner.address] = nested_eoa_sig
+            contract_signature_bytes = (
+                signature_to_bytes(
+                    0,
+                    int.from_bytes(HexBytes(safe_owner.address), byteorder="big"),
+                    65,
+                )
+                + eth_abi.encode(["bytes"], [bytes(nested_eoa_sig)])[32:]
+            )
+            SafeMessageConfirmation.objects.create(
+                safe_message=safe_message,
+                owner=safe_owner.address,
+                signature=contract_signature_bytes,
+                signature_type=SafeSignatureType.CONTRACT_SIGNATURE.value,
+            )
+
+        blob = safe_message.build_signature()
+
+        parsed = SafeSignature.parse_signature(blob, message_hash)
+        self.assertEqual(len(parsed), 2)
+        self.assertTrue(
+            all(isinstance(sig, SafeSignatureContract) for sig in parsed)
+        )
+        owners = [sig.owner for sig in parsed]
+        self.assertEqual(owners, sorted(owners, key=str.lower))
+        self.assertEqual(set(owners), {safe_owner_1.address, safe_owner_2.address})
+        for sig in parsed:
+            # GS021: the dynamic part must start after both static parts
+            self.assertGreaterEqual(sig.s, 2 * 65)
+            self.assertEqual(
+                bytes(sig.contract_signature), bytes(nested_sigs[sig.owner])
+            )
+
+        # preparedSignature is the inner part of preparedSignatureEip1271:
+        # the wrapped value minus its 65-byte static part and 32-byte length
+        self.assertEqual(blob, safe_message.build_eip1271_signature()[97:])
+
+    def test_build_signature_mixed_eoa_and_contract_signature(self):
+        """
+        One EOA confirmation together with one contract signature.
+
+        This is the combination #3154 left unchecked. The blob must parse
+        back into both signatures, sorted by owner, with the contract
+        signature offset past both static parts.
+        """
+        eoa_owner = Account.create()
+        nested_eoa = Account.create()
+        safe_owner = self.deploy_test_safe(owners=[nested_eoa.address])
+        safe = self.deploy_test_safe(
+            owners=[eoa_owner.address, safe_owner.address], threshold=2
+        )
+        safe_message = SafeMessageFactory(safe=safe.address)
+        message_hash = HexBytes(safe_message.message_hash)
+
+        SafeMessageConfirmationFactory(
+            signing_owner=eoa_owner, safe_message=safe_message
+        )
+
+        safe_owner_message_hash, _ = safe_owner.get_message_hash_and_preimage(
+            message_hash
+        )
+        nested_eoa_sig = nested_eoa.unsafe_sign_hash(safe_owner_message_hash)[
+            "signature"
+        ]
+        contract_signature_bytes = (
+            signature_to_bytes(
+                0,
+                int.from_bytes(HexBytes(safe_owner.address), byteorder="big"),
+                65,
+            )
+            + eth_abi.encode(["bytes"], [bytes(nested_eoa_sig)])[32:]
+        )
+        SafeMessageConfirmation.objects.create(
+            safe_message=safe_message,
+            owner=safe_owner.address,
+            signature=contract_signature_bytes,
+            signature_type=SafeSignatureType.CONTRACT_SIGNATURE.value,
+        )
+
+        blob = safe_message.build_signature()
+
+        parsed = SafeSignature.parse_signature(blob, message_hash)
+        self.assertEqual(len(parsed), 2)
+        owners = [sig.owner for sig in parsed]
+        self.assertEqual(owners, sorted(owners, key=str.lower))
+        self.assertEqual(set(owners), {eoa_owner.address, safe_owner.address})
+        self.assertEqual(
+            {sig.signature_type for sig in parsed},
+            {SafeSignatureType.EOA, SafeSignatureType.CONTRACT_SIGNATURE},
+        )
+        contract_sig = next(
+            sig
+            for sig in parsed
+            if sig.signature_type == SafeSignatureType.CONTRACT_SIGNATURE
+        )
+        self.assertGreaterEqual(contract_sig.s, 2 * 65)
+        self.assertEqual(bytes(contract_sig.contract_signature), bytes(nested_eoa_sig))
